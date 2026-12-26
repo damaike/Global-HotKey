@@ -14,6 +14,7 @@ namespace GlobalHotkey.Services
         private Icon _pausedIcon;
 
         public event EventHandler OpenRequested;
+        public event EventHandler ToggleWindowRequested;
         public event EventHandler TogglePauseRequested;
         public event EventHandler ToggleAutoStartRequested;
         public event EventHandler ExitRequested;
@@ -59,13 +60,8 @@ namespace GlobalHotkey.Services
             {
                 if (e.Button == MouseButtons.Left)
                 {
-                    Raise(OpenRequested);
+                    Raise(ToggleWindowRequested);
                 }
-            };
-
-            _notifyIcon.DoubleClick += delegate
-            {
-                Raise(OpenRequested);
             };
         }
 

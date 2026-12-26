@@ -66,6 +66,7 @@ namespace GlobalHotkey
 
             _trayService = new TrayService();
             _trayService.OpenRequested += delegate { ShowMainWindow(); };
+            _trayService.ToggleWindowRequested += delegate { ToggleMainWindow(); };
             _trayService.TogglePauseRequested += delegate { TogglePause(); };
             _trayService.ToggleAutoStartRequested += delegate { SetAutoStart(!AutoStartService.IsEnabled()); };
             _trayService.ExitRequested += delegate { ExitApplication(); };
@@ -117,6 +118,18 @@ namespace GlobalHotkey
             }
             catch
             {
+            }
+        }
+
+        public void ToggleMainWindow()
+        {
+            if (_mainWindow != null && _mainWindow.IsVisible && _mainWindow.WindowState != WindowState.Minimized)
+            {
+                _mainWindow.Hide();
+            }
+            else
+            {
+                ShowMainWindow();
             }
         }
 
