@@ -60,6 +60,16 @@ namespace GlobalHotkey.UI
             public string HotkeyDisplay { get { return Config.Hotkey != null ? Config.Hotkey.DisplayText : "未设置"; } }
             public bool Enabled { get { return Config.Enabled; } }
             public string IconGlyph { get; set; }
+            public string FractionNumerator { get; set; }
+            public string FractionDenominator { get; set; }
+            public Visibility FractionVisibility
+            {
+                get { return !string.IsNullOrEmpty(FractionNumerator) ? Visibility.Visible : Visibility.Collapsed; }
+            }
+            public Visibility GlyphVisibility
+            {
+                get { return string.IsNullOrEmpty(FractionNumerator) ? Visibility.Visible : Visibility.Collapsed; }
+            }
             public Thickness DividerThickness { get; set; }
             public string ErrorMessage { get; set; }
             public Visibility ErrorVisibility
@@ -160,10 +170,25 @@ namespace GlobalHotkey.UI
                 string err;
                 _app.Hotkeys.RegistrationErrors.TryGetValue("builtin:" + action.ActionId, out err);
 
+                string num = null;
+                string den = null;
+                if (action.ActionId == BuiltInActionIds.WindowThreeQuarters)
+                {
+                    num = "3";
+                    den = "4";
+                }
+                else if (action.ActionId == BuiltInActionIds.WindowTwoThirds)
+                {
+                    num = "2";
+                    den = "3";
+                }
+
                 builtInRows.Add(new BuiltInRowViewModel
                 {
                     Config = action,
                     IconGlyph = GetBuiltInGlyph(action.ActionId),
+                    FractionNumerator = num,
+                    FractionDenominator = den,
                     DividerThickness = i == 0 ? new Thickness(0) : new Thickness(0, 1, 0, 0),
                     ErrorMessage = err
                 });

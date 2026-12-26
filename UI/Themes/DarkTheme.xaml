@@ -30,4 +30,10 @@
 
     <SolidColorBrush x:Key="OsdBgBrush" Color="#EB22252C" />
     <SolidColorBrush x:Key="OsdBorderBrush" Color="#3D4352" />
+
+    <SolidColorBrush x:Key="FractionBadgeBgBrush" Color="#1D2B42" />
+    <SolidColorBrush x:Key="FractionBadgeBorderBrush" Color="#2C3F60" />
+    <SolidColorBrush x:Key="FractionNumeratorBrush" Color="#93C5FD" />
+    <SolidColorBrush x:Key="FractionDenominatorBrush" Color="#7C96B8" />
+    <SolidColorBrush x:Key="FractionSlashBrush" Color="#47638E" />
 </ResourceDictionary>

@@ -268,24 +268,57 @@
                                         Padding="16,12">
                                     <Grid>
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="32" />
+                                            <ColumnDefinition Width="36" />
                                             <ColumnDefinition Width="*" />
                                             <ColumnDefinition Width="Auto" />
                                             <ColumnDefinition Width="Auto" />
                                         </Grid.ColumnDefinitions>
 
                                         <Border Grid.Column="0"
-                                                Width="28" Height="28"
-                                                CornerRadius="7"
+                                                Width="30" Height="30"
+                                                CornerRadius="8"
                                                 Background="{DynamicResource AccentSoftBrush}"
                                                 HorizontalAlignment="Left"
-                                                VerticalAlignment="Center">
+                                                VerticalAlignment="Center"
+                                                Visibility="{Binding GlyphVisibility}">
                                             <TextBlock FontFamily="Segoe MDL2 Assets"
                                                        Text="{Binding IconGlyph}"
-                                                       FontSize="13.5"
+                                                       FontSize="14"
                                                        Foreground="{DynamicResource AccentTextBrush}"
                                                        HorizontalAlignment="Center"
                                                        VerticalAlignment="Center" />
+                                        </Border>
+
+                                        <Border Grid.Column="0"
+                                                Width="30" Height="30"
+                                                CornerRadius="8"
+                                                Background="{DynamicResource FractionBadgeBgBrush}"
+                                                BorderBrush="{DynamicResource FractionBadgeBorderBrush}"
+                                                BorderThickness="1"
+                                                HorizontalAlignment="Left"
+                                                VerticalAlignment="Center"
+                                                Visibility="{Binding FractionVisibility}">
+                                            <Grid SnapsToDevicePixels="False">
+                                                <TextBlock Text="{Binding FractionNumerator}"
+                                                           FontSize="10.5"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource FractionNumeratorBrush}"
+                                                           HorizontalAlignment="Left"
+                                                           VerticalAlignment="Top"
+                                                           Margin="5,2.5,0,0" />
+                                                <Line X1="18.5" Y1="6.5" X2="9.5" Y2="21.5"
+                                                      Stroke="{DynamicResource FractionSlashBrush}"
+                                                      StrokeThickness="1.05"
+                                                      StrokeStartLineCap="Round"
+                                                      StrokeEndLineCap="Round" />
+                                                <TextBlock Text="{Binding FractionDenominator}"
+                                                           FontSize="10"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{DynamicResource FractionDenominatorBrush}"
+                                                           HorizontalAlignment="Right"
+                                                           VerticalAlignment="Bottom"
+                                                           Margin="0,0,5,2.5" />
+                                            </Grid>
                                         </Border>
 
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="8,0,12,0">
