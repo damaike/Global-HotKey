@@ -218,6 +218,20 @@ namespace GlobalHotkey.UI
 
         private void SearchBox_PreviewKeyDown(object sender, KeyEventArgs e)
         {
+            if (e.Key == Key.Escape)
+            {
+                if (!string.IsNullOrEmpty(SearchBox.Text))
+                {
+                    SearchBox.Clear();
+                }
+                else
+                {
+                    DialogResult = false;
+                }
+                e.Handled = true;
+                return;
+            }
+
             if (e.Key == Key.Down && AppListBox.Items.Count > 0)
             {
                 if (AppListBox.SelectedIndex < 0) AppListBox.SelectedIndex = 0;
@@ -399,6 +413,23 @@ namespace GlobalHotkey.UI
                 if (SaveBtn.IsEnabled)
                 {
                     SaveBtn_Click(this, new RoutedEventArgs());
+                }
+                e.Handled = true;
+                return;
+            }
+
+            // Esc -> clear hotkey if set; otherwise close dialog
+            if (vk == 0x1B && mods == 0)
+            {
+                if (_workingEntry.Hotkey != null && _workingEntry.Hotkey.IsValid)
+                {
+                    _workingEntry.Hotkey = new HotkeyBinding();
+                    UpdateHotkeyDisplay();
+                    ValidateForm();
+                }
+                else
+                {
+                    DialogResult = false;
                 }
                 e.Handled = true;
                 return;

@@ -403,6 +403,7 @@
         <StackPanel Grid.Row="4" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
             <Button x:Name="CancelBtn"
                     Content="取消"
+                    IsCancel="True"
                     Style="{StaticResource SubtleButtonStyle}"
                     Width="76"
                     Margin="0,0,8,0"
