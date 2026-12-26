@@ -82,7 +82,11 @@ namespace GlobalHotkey.UI
 
         private void OnThemeChanged(object sender, EventArgs e)
         {
-            Dispatcher.BeginInvoke(new Action(UpdatePauseBadge));
+            Dispatcher.BeginInvoke(new Action(delegate
+            {
+                _iconCache.Clear();
+                RefreshView();
+            }));
         }
 
         protected override void OnClosed(EventArgs e)

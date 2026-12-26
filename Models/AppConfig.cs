@@ -62,6 +62,14 @@ namespace GlobalHotkey.Models
 
             return false;
         }
+
+        public static bool IsSystemUwpAumid(string aumid)
+        {
+            if (string.IsNullOrEmpty(aumid)) return false;
+            return aumid.StartsWith("Microsoft.", StringComparison.OrdinalIgnoreCase) ||
+                   aumid.StartsWith("MicrosoftWindows.", StringComparison.OrdinalIgnoreCase) ||
+                   aumid.StartsWith("Windows.", StringComparison.OrdinalIgnoreCase);
+        }
     }
 
     [DataContract]
@@ -250,15 +258,22 @@ namespace GlobalHotkey.Models
                 }
             }
 
-            // Auto-migrate previously saved Edge/Chrome AppX PWA entries from Uwp to PWA kind
+            // Auto-migrate previously saved Edge/Chrome AppX PWA or third-party MSIX entries from Uwp
             for (int i = 0; i < CustomHotkeys.Count; i++)
             {
                 CustomHotkeyEntry entry = CustomHotkeys[i];
-                if (entry != null && entry.Kind == TargetKinds.Uwp && TargetKinds.IsPwaAumid(entry.AppUserModelId))
+                if (entry != null && entry.Kind == TargetKinds.Uwp && !string.IsNullOrEmpty(entry.AppUserModelId))
                 {
-                    entry.Kind = entry.AppUserModelId.StartsWith("Chrome", StringComparison.OrdinalIgnoreCase)
-                        ? TargetKinds.ChromePwa
-                        : TargetKinds.EdgePwa;
+                    if (TargetKinds.IsPwaAumid(entry.AppUserModelId))
+                    {
+                        entry.Kind = entry.AppUserModelId.StartsWith("Chrome", StringComparison.OrdinalIgnoreCase)
+                            ? TargetKinds.ChromePwa
+                            : TargetKinds.EdgePwa;
+                    }
+                    else if (!TargetKinds.IsSystemUwpAumid(entry.AppUserModelId))
+                    {
+                        entry.Kind = TargetKinds.StartMenu;
+                    }
                 }
             }
         }

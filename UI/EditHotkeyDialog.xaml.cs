@@ -35,6 +35,7 @@ namespace GlobalHotkey.UI
         }
 
         private static List<DiscoverableApp> _cachedApps;
+        private static bool _cachedAppsThemeDark;
 
         private readonly CustomHotkeyEntry _workingEntry;
         private readonly Func<HotkeyBinding, string> _conflictChecker;
@@ -84,11 +85,13 @@ namespace GlobalHotkey.UI
 
         private void LoadDiscoveredApps(bool forceRefresh)
         {
-            if (!forceRefresh && _cachedApps != null)
+            if (!forceRefresh && _cachedApps != null && _cachedAppsThemeDark == ThemeService.IsDark)
             {
                 ApplyAppFilter();
                 return;
             }
+
+            _cachedAppsThemeDark = ThemeService.IsDark;
 
             AppListBox.ItemsSource = null;
             AppListStatusText.Text = "正在扫描开始菜单与 Edge / Chrome PWA...";

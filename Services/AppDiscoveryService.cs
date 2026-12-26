@@ -9,6 +9,8 @@ using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
+using System.Xml;
+using Microsoft.Win32;
 using GlobalHotkey.Models;
 using GlobalHotkey.Native;
 
@@ -373,12 +375,21 @@ namespace GlobalHotkey.Services
                         if (!dedupeKeys.Add("aumid:" + path)) continue;
                         if (!dedupeKeys.Add("name:appsfolder:" + name)) continue;
 
-                        string kind = TargetKinds.Uwp;
+                        string kind;
                         if (isPwaAumid)
                         {
                             kind = path.StartsWith("Chrome", StringComparison.OrdinalIgnoreCase)
                                 ? TargetKinds.ChromePwa
                                 : TargetKinds.EdgePwa;
+                        }
+                        else if (TargetKinds.IsSystemUwpAumid(path))
+                        {
+                            kind = TargetKinds.Uwp;
+                        }
+                        else
+                        {
+                            // Third-party MSIX / Microsoft Store desktop apps (e.g. ChatGPT, Spotify, WhatsApp)
+                            kind = TargetKinds.StartMenu;
                         }
 
                         string shellTarget = "shell:AppsFolder\\" + path;
@@ -568,6 +579,19 @@ namespace GlobalHotkey.Services
         public static ImageSource ExtractShellItemIcon(string parsingName)
         {
             if (string.IsNullOrEmpty(parsingName)) return null;
+
+            // 1. For AppX / MSIX apps, prefer reading the exact theme-matching PNG asset
+            //    (altform-lightunplated on Light mode, altform-unplated on Dark mode) from AppxManifest.xml
+            string aumid = parsingName.StartsWith("shell:AppsFolder\\", StringComparison.OrdinalIgnoreCase)
+                ? parsingName.Substring("shell:AppsFolder\\".Length)
+                : parsingName;
+            ImageSource manifestLogo = TryLoadAppxManifestLogo(aumid, ThemeService.IsDark);
+            if (manifestLogo != null)
+            {
+                return manifestLogo;
+            }
+
+            // 2. Fallback to Windows Shell IShellItemImageFactory (handles PWAs, resources.pri icons, etc.)
             Win32.IShellItemImageFactory factory = null;
             try
             {
@@ -578,8 +602,6 @@ namespace GlobalHotkey.Services
                 var size = new Win32.SIZE { cx = 48, cy = 48 };
                 IntPtr hbm = IntPtr.Zero;
 
-                // Try real AppX/PWA logo thumbnail first (SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK = 0x09),
-                // then SIIGBF_RESIZETOFIT (0x00), then SIIGBF_ICONONLY (0x04).
                 int[] flagAttempts = new int[] { 0x09, 0x00, 0x04 };
                 for (int i = 0; i < flagAttempts.Length; i++)
                 {
@@ -591,7 +613,7 @@ namespace GlobalHotkey.Services
                 if (hbm == IntPtr.Zero) return null;
                 try
                 {
-                    return HBitmapToBitmapSource(hbm);
+                    return HBitmapToBitmapSource(hbm, ThemeService.IsDark);
                 }
                 finally
                 {
@@ -608,7 +630,170 @@ namespace GlobalHotkey.Services
             }
         }
 
-        private static ImageSource HBitmapToBitmapSource(IntPtr hBitmap)
+        private static ImageSource TryLoadAppxManifestLogo(string aumid, bool isDarkTheme)
+        {
+            try
+            {
+                if (string.IsNullOrEmpty(aumid)) return null;
+                int bang = aumid.IndexOf('!');
+                if (bang <= 0) return null;
+
+                string pfn = aumid.Substring(0, bang);
+                string appId = aumid.Substring(bang + 1);
+                int lastUnderscore = pfn.LastIndexOf('_');
+                if (lastUnderscore <= 0) return null;
+
+                string pkgNamePrefix = pfn.Substring(0, lastUnderscore) + "_";
+                string pubSuffix = "__" + pfn.Substring(lastUnderscore + 1);
+
+                string pkgRoot = FindAppxPackageRoot(pkgNamePrefix, pubSuffix);
+                if (string.IsNullOrEmpty(pkgRoot)) return null;
+
+                string manifestPath = Path.Combine(pkgRoot, "AppxManifest.xml");
+                if (!File.Exists(manifestPath)) return null;
+
+                string logoRel = ReadLogoFromAppxManifest(manifestPath, appId);
+                if (string.IsNullOrEmpty(logoRel)) return null;
+
+                string bestFile = ResolveBestThemeLogoFile(pkgRoot, logoRel, isDarkTheme);
+                if (string.IsNullOrEmpty(bestFile) || !File.Exists(bestFile)) return null;
+
+                using (var fs = new FileStream(bestFile, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                {
+                    var bmp = new BitmapImage();
+                    bmp.BeginInit();
+                    bmp.CacheOption = BitmapCacheOption.OnLoad;
+                    bmp.DecodePixelWidth = 48;
+                    bmp.StreamSource = fs;
+                    bmp.EndInit();
+                    bmp.Freeze();
+                    return bmp;
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static string FindAppxPackageRoot(string pkgNamePrefix, string pubSuffix)
+        {
+            const string regPath = @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages";
+            try
+            {
+                using (RegistryKey packagesKey = Registry.CurrentUser.OpenSubKey(regPath, false))
+                {
+                    if (packagesKey == null) return null;
+                    string[] subNames = packagesKey.GetSubKeyNames();
+                    for (int i = 0; i < subNames.Length; i++)
+                    {
+                        string name = subNames[i];
+                        if (name.StartsWith(pkgNamePrefix, StringComparison.OrdinalIgnoreCase) &&
+                            name.EndsWith(pubSuffix, StringComparison.OrdinalIgnoreCase))
+                        {
+                            using (RegistryKey pkgKey = packagesKey.OpenSubKey(name, false))
+                            {
+                                if (pkgKey == null) continue;
+                                string root = pkgKey.GetValue("PackageRootFolder") as string;
+                                if (!string.IsNullOrEmpty(root) && Directory.Exists(root))
+                                {
+                                    return root;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return null;
+        }
+
+        private static string ReadLogoFromAppxManifest(string manifestPath, string appId)
+        {
+            try
+            {
+                var doc = new XmlDocument();
+                doc.Load(manifestPath);
+
+                XmlNodeList apps = doc.GetElementsByTagName("Application");
+                for (int i = 0; i < apps.Count; i++)
+                {
+                    XmlElement appEl = apps[i] as XmlElement;
+                    if (appEl == null) continue;
+                    string id = appEl.GetAttribute("Id");
+                    if (!string.Equals(id, appId, StringComparison.OrdinalIgnoreCase) && apps.Count > 1)
+                        continue;
+
+                    for (int c = 0; c < appEl.ChildNodes.Count; c++)
+                    {
+                        XmlElement child = appEl.ChildNodes[c] as XmlElement;
+                        if (child != null && child.LocalName == "VisualElements")
+                        {
+                            string sq44 = child.GetAttribute("Square44x44Logo");
+                            if (!string.IsNullOrEmpty(sq44)) return sq44;
+                            string sq150 = child.GetAttribute("Square150x150Logo");
+                            if (!string.IsNullOrEmpty(sq150)) return sq150;
+                        }
+                    }
+                }
+
+                XmlNodeList logos = doc.GetElementsByTagName("Logo");
+                if (logos.Count > 0 && !string.IsNullOrEmpty(logos[0].InnerText))
+                {
+                    return logos[0].InnerText.Trim();
+                }
+            }
+            catch
+            {
+            }
+            return null;
+        }
+
+        private static string ResolveBestThemeLogoFile(string pkgRoot, string logoRel, bool isDarkTheme)
+        {
+            string normalized = logoRel.Replace('/', '\\');
+            string fullBase = Path.Combine(pkgRoot, normalized);
+            string dir = Path.GetDirectoryName(fullBase);
+            string stem = Path.GetFileNameWithoutExtension(fullBase);
+            string ext = Path.GetExtension(fullBase);
+            if (string.IsNullOrEmpty(dir) || !Directory.Exists(dir)) return null;
+
+            string preferredSuffix = isDarkTheme ? "_altform-unplated" : "_altform-lightunplated";
+            string fallbackSuffix = isDarkTheme ? "_altform-lightunplated" : "_altform-unplated";
+            int[] sizes = new int[] { 48, 64, 44, 32, 60, 72, 80, 96, 256, 40, 36, 30, 24 };
+
+            for (int i = 0; i < sizes.Length; i++)
+            {
+                string candidate = Path.Combine(dir, stem + ".targetsize-" + sizes[i] + preferredSuffix + ext);
+                if (File.Exists(candidate)) return candidate;
+            }
+
+            // Try non-unplated targetsize or scale variants before using opposite-theme unplated
+            string[] scaleCandidates = new string[]
+            {
+                Path.Combine(dir, stem + ".scale-200" + ext),
+                Path.Combine(dir, stem + ".scale-150" + ext),
+                Path.Combine(dir, stem + ".scale-125" + ext),
+                Path.Combine(dir, stem + ".scale-100" + ext),
+                fullBase
+            };
+            for (int i = 0; i < scaleCandidates.Length; i++)
+            {
+                if (File.Exists(scaleCandidates[i])) return scaleCandidates[i];
+            }
+
+            for (int i = 0; i < sizes.Length; i++)
+            {
+                string candidate = Path.Combine(dir, stem + ".targetsize-" + sizes[i] + fallbackSuffix + ext);
+                if (File.Exists(candidate)) return candidate;
+            }
+
+            return null;
+        }
+
+        private static ImageSource HBitmapToBitmapSource(IntPtr hBitmap, bool isDarkTheme)
         {
             Win32.BITMAP bm;
             if (Win32.GetObject(hBitmap, Marshal.SizeOf(typeof(Win32.BITMAP)), out bm) == 0 ||
@@ -646,12 +831,37 @@ namespace GlobalHotkey.Services
             if (lines == 0) return null;
 
             bool hasAlpha = false;
-            for (int i = 3; i < pixels.Length; i += 4)
+            int opaqueCount = 0;
+            int nearWhiteCount = 0;
+            int nearBlackCount = 0;
+
+            for (int i = 0; i < pixels.Length; i += 4)
             {
-                if (pixels[i] != 0)
+                byte a = pixels[i + 3];
+                if (a != 0) hasAlpha = true;
+                if (a > 24)
                 {
-                    hasAlpha = true;
-                    break;
+                    opaqueCount++;
+                    // Un-premultiply roughly to inspect true color brightness
+                    int r = (pixels[i + 2] * 255) / a;
+                    int g = (pixels[i + 1] * 255) / a;
+                    int b = (pixels[i] * 255) / a;
+                    if (r > 215 && g > 215 && b > 215) nearWhiteCount++;
+                    if (r < 40 && g < 40 && b < 40) nearBlackCount++;
+                }
+            }
+
+            // Adapt pure monochrome white icons on Light theme (or pure black icons on Dark theme)
+            // so they never become invisible against the card surface
+            if (hasAlpha && opaqueCount > 0)
+            {
+                if (!isDarkTheme && (nearWhiteCount * 100 / opaqueCount) >= 92)
+                {
+                    RecolorPremultipliedPixels(pixels, 30, 41, 59); // Dark slate #1E293B
+                }
+                else if (isDarkTheme && (nearBlackCount * 100 / opaqueCount) >= 92)
+                {
+                    RecolorPremultipliedPixels(pixels, 241, 245, 249); // Light slate #F1F5F9
                 }
             }
 
@@ -659,6 +869,18 @@ namespace GlobalHotkey.Services
             BitmapSource src = BitmapSource.Create(width, height, 96, 96, format, null, pixels, stride);
             src.Freeze();
             return src;
+        }
+
+        private static void RecolorPremultipliedPixels(byte[] pixels, byte targetR, byte targetG, byte targetB)
+        {
+            for (int i = 0; i < pixels.Length; i += 4)
+            {
+                byte a = pixels[i + 3];
+                if (a == 0) continue;
+                pixels[i] = (byte)((targetB * a) / 255);
+                pixels[i + 1] = (byte)((targetG * a) / 255);
+                pixels[i + 2] = (byte)((targetR * a) / 255);
+            }
         }
 
         private static ImageSource HIconToBitmapSource(IntPtr hIcon)

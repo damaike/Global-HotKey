@@ -134,7 +134,7 @@
                         </ControlTemplate>
                     </RadioButton.Template>
                 </RadioButton>
-                <RadioButton x:Name="FilterStartMenuRadio" Content="开始菜单" GroupName="AppFilter" Checked="FilterRadio_Checked" Margin="0,0,6,0" Cursor="Hand">
+                <RadioButton x:Name="FilterStartMenuRadio" Content="应用" GroupName="AppFilter" Checked="FilterRadio_Checked" Margin="0,0,6,0" Cursor="Hand">
                     <RadioButton.Template>
                         <ControlTemplate TargetType="RadioButton">
                             <Border x:Name="Bd" CornerRadius="12" Padding="10,4" Background="{DynamicResource SubtleSurfaceBrush}">

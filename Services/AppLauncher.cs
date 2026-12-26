@@ -116,7 +116,7 @@ namespace GlobalHotkey.Services
                             }
                         }
                     }
-                    else if (isUwp)
+                    else if (isUwp || (!isPwa && !isFile && !string.IsNullOrEmpty(entry.AppUserModelId)))
                     {
                         if (!string.IsNullOrEmpty(expectedName) &&
                             (string.Equals(title, expectedName, StringComparison.OrdinalIgnoreCase) ||
