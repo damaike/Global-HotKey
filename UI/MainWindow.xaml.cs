@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
 using GlobalHotkey.Models;
@@ -104,6 +105,22 @@ namespace GlobalHotkey.UI
                 return;
             }
             base.OnClosing(e);
+        }
+
+        private void MainWindow_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Escape && Keyboard.Modifiers == ModifierKeys.None)
+            {
+                Hide();
+                e.Handled = true;
+                return;
+            }
+
+            if (e.Key == Key.N && Keyboard.Modifiers == ModifierKeys.Control)
+            {
+                AddCustomBtn_Click(this, new RoutedEventArgs());
+                e.Handled = true;
+            }
         }
 
         public void RefreshView()

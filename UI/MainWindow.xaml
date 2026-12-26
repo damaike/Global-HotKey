@@ -7,6 +7,7 @@
         MinWidth="720"
         MinHeight="500"
         WindowStartupLocation="CenterScreen"
+        PreviewKeyDown="MainWindow_PreviewKeyDown"
         FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI"
         Background="{DynamicResource WindowBgBrush}">
     <Grid>
@@ -64,6 +65,11 @@
                                                    Foreground="{DynamicResource SuccessBrush}" />
                                     </StackPanel>
                                 </Border>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="StatusPill" Property="Opacity" Value="0.82" />
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
                             </ControlTemplate>
                         </Button.Template>
                     </Button>
