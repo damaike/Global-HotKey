@@ -715,6 +715,7 @@ namespace GlobalHotkey.Services
             try
             {
                 var doc = new XmlDocument();
+                doc.XmlResolver = null;
                 doc.Load(manifestPath);
 
                 XmlNodeList apps = doc.GetElementsByTagName("Application");

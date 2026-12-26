@@ -215,6 +215,7 @@ namespace GlobalHotkey.Services
                 if (!string.IsNullOrEmpty(entry.Target) &&
                     entry.Target.StartsWith("shell:AppsFolder\\", StringComparison.OrdinalIgnoreCase))
                 {
+                    if (!IsSafeShellAppsTarget(entry.Target)) return;
                     Process.Start(new ProcessStartInfo
                     {
                         FileName = "explorer.exe",
@@ -226,10 +227,12 @@ namespace GlobalHotkey.Services
 
                 if (entry.Kind == TargetKinds.Uwp && !string.IsNullOrEmpty(entry.AppUserModelId))
                 {
+                    string shellArg = "shell:AppsFolder\\" + entry.AppUserModelId;
+                    if (!IsSafeShellAppsTarget(shellArg)) return;
                     Process.Start(new ProcessStartInfo
                     {
                         FileName = "explorer.exe",
-                        Arguments = "shell:AppsFolder\\" + entry.AppUserModelId,
+                        Arguments = shellArg,
                         UseShellExecute = true
                     });
                     return;
@@ -264,6 +267,23 @@ namespace GlobalHotkey.Services
             catch
             {
             }
+        }
+
+        private static bool IsSafeShellAppsTarget(string target)
+        {
+            if (string.IsNullOrWhiteSpace(target)) return false;
+            if (!target.StartsWith("shell:AppsFolder\\", StringComparison.OrdinalIgnoreCase)) return false;
+            string aumid = target.Substring("shell:AppsFolder\\".Length);
+            if (aumid.Length == 0 || aumid.Length > 260) return false;
+            for (int i = 0; i < aumid.Length; i++)
+            {
+                char c = aumid[i];
+                if (c <= 0x20 || c == '"' || c == '\'' || c == '&' || c == '|' || c == ';' || c == '<' || c == '>' || c == '^')
+                {
+                    return false;
+                }
+            }
+            return true;
         }
     }
 }

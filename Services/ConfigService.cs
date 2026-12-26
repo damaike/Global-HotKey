@@ -305,8 +305,17 @@ namespace GlobalHotkey.Services
             public List<Dictionary<string, string>> CustomHotkeys = new List<Dictionary<string, string>>();
         }
 
+        private const long MaxYamlFileBytes = 2 * 1024 * 1024; // 2 MB
+
         public static YamlImportSummary ImportFromYamlFile(string filePath, AppConfig targetConfig, List<DiscoverableApp> discoveredApps)
         {
+            var fi = new FileInfo(filePath);
+            if (!fi.Exists) throw new FileNotFoundException("找不到指定的 YAML 配置文件。", filePath);
+            if (fi.Length > MaxYamlFileBytes)
+            {
+                throw new InvalidOperationException("YAML 配置文件过大（超过 2 MB），已拒绝导入。");
+            }
+
             string[] lines = File.ReadAllLines(filePath, Encoding.UTF8);
             ParsedYamlDoc doc = ParseYamlLines(lines);
             var summary = new YamlImportSummary();
@@ -402,6 +411,11 @@ namespace GlobalHotkey.Services
                         if (string.IsNullOrEmpty(targetPath))
                         {
                             summary.UnmatchedApps.Add(name + " (缺少文件路径)");
+                            continue;
+                        }
+                        if (!IsSafeLocalFilePath(targetPath))
+                        {
+                            summary.UnmatchedApps.Add(name + " (已拦截非本地安全路径)");
                             continue;
                         }
 
@@ -671,6 +685,21 @@ namespace GlobalHotkey.Services
         {
             string val;
             return dict.TryGetValue(key, out val) ? val : string.Empty;
+        }
+
+        private static bool IsSafeLocalFilePath(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return false;
+            string p = path.Trim();
+            // Reject UNC network paths and URI schemes
+            if (p.StartsWith(@"\\", StringComparison.Ordinal) || p.StartsWith("//", StringComparison.Ordinal)) return false;
+            if (p.IndexOf("://", StringComparison.Ordinal) >= 0) return false;
+            if (p.Length < 3 || !char.IsLetter(p[0]) || p[1] != ':' || (p[2] != '\\' && p[2] != '/')) return false;
+            for (int i = 0; i < p.Length; i++)
+            {
+                if (p[i] == '\r' || p[i] == '\n' || p[i] == '\0') return false;
+            }
+            return true;
         }
 
         private static bool TryParseBool(string text, out bool value)
