@@ -168,12 +168,44 @@ namespace GlobalHotkey.Services
 
         private static void ActivateWindow(IntPtr hWnd)
         {
+            if (Win32.GetForegroundWindow() == hWnd && !Win32.IsIconic(hWnd))
+            {
+                return;
+            }
+
             if (Win32.IsIconic(hWnd))
             {
                 Win32.ShowWindow(hWnd, Win32.SW_RESTORE);
             }
-            Win32.BringWindowToTop(hWnd);
-            Win32.SetForegroundWindow(hWnd);
+
+            IntPtr fgWnd = Win32.GetForegroundWindow();
+            uint curThread = Win32.GetCurrentThreadId();
+            uint fgPid;
+            uint fgThread = fgWnd != IntPtr.Zero ? Win32.GetWindowThreadProcessId(fgWnd, out fgPid) : 0;
+            uint targetPid;
+            uint targetThread = Win32.GetWindowThreadProcessId(hWnd, out targetPid);
+
+            bool attachedFg = false;
+            bool attachedTarget = false;
+            try
+            {
+                if (fgThread != 0 && fgThread != curThread)
+                {
+                    attachedFg = Win32.AttachThreadInput(curThread, fgThread, true);
+                }
+                if (targetThread != 0 && targetThread != curThread && targetThread != fgThread)
+                {
+                    attachedTarget = Win32.AttachThreadInput(curThread, targetThread, true);
+                }
+
+                Win32.BringWindowToTop(hWnd);
+                Win32.SetForegroundWindow(hWnd);
+            }
+            finally
+            {
+                if (attachedTarget) Win32.AttachThreadInput(curThread, targetThread, false);
+                if (attachedFg) Win32.AttachThreadInput(curThread, fgThread, false);
+            }
         }
 
         private static void LaunchNew(CustomHotkeyEntry entry)
