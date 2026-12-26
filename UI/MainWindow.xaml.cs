@@ -280,6 +280,15 @@ namespace GlobalHotkey.UI
             var entry = btn != null ? btn.Tag as CustomHotkeyEntry : null;
             if (entry == null) return;
 
+            MessageBoxResult confirm = MessageBox.Show(
+                this,
+                "确定要删除快捷键「" + entry.Name + "」吗？",
+                "确认删除",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Question,
+                MessageBoxResult.No);
+            if (confirm != MessageBoxResult.Yes) return;
+
             _app.Config.CustomHotkeys.Remove(entry);
             _app.SaveAndReloadHotkeys();
             RefreshView();
