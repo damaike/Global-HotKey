@@ -32,6 +32,10 @@ namespace GlobalHotkey
         {
             base.OnStartup(e);
 
+            DispatcherUnhandledException += OnDispatcherUnhandledException;
+            AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+            AppDomain.CurrentDomain.ProcessExit += OnProcessExit;
+
             bool createdNew;
             _instanceMutex = new Mutex(true, MutexName, out createdNew);
             if (!createdNew)
@@ -248,6 +252,43 @@ namespace GlobalHotkey
             _volumeOsd.ShowVolume(percent, isMuted);
         }
 
+        private void OnDispatcherUnhandledException(object sender, System.Windows.Threading.DispatcherUnhandledExceptionEventArgs e)
+        {
+            CleanupNativeResources();
+        }
+
+        private void OnDomainUnhandledException(object sender, UnhandledExceptionEventArgs e)
+        {
+            CleanupNativeResources();
+        }
+
+        private void OnProcessExit(object sender, EventArgs e)
+        {
+            CleanupNativeResources();
+        }
+
+        private void CleanupNativeResources()
+        {
+            try
+            {
+                if (_hotkeyManager != null)
+                {
+                    _hotkeyManager.Dispose();
+                    _hotkeyManager = null;
+                }
+            }
+            catch { }
+            try
+            {
+                if (_trayService != null)
+                {
+                    _trayService.Dispose();
+                    _trayService = null;
+                }
+            }
+            catch { }
+        }
+
         private void ExitApplication()
         {
             _isExiting = true;
@@ -257,16 +298,7 @@ namespace GlobalHotkey
                 _wakeupEvent.Close();
                 _wakeupEvent = null;
             }
-            if (_hotkeyManager != null)
-            {
-                _hotkeyManager.Dispose();
-                _hotkeyManager = null;
-            }
-            if (_trayService != null)
-            {
-                _trayService.Dispose();
-                _trayService = null;
-            }
+            CleanupNativeResources();
             if (_volumeOsd != null)
             {
                 _volumeOsd.Close();
