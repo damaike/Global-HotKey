@@ -5,4 +5,13 @@ $proj = Join-Path $PSScriptRoot 'GlobalHotkey.csproj'
 if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
-Write-Host "Build succeeded: $(Join-Path $PSScriptRoot 'bin\Release\GlobalHotkey.exe')" -ForegroundColor Green
+$binExe = Join-Path $PSScriptRoot 'bin\Release\GlobalHotkey.exe'
+$releaseDir = Join-Path $PSScriptRoot 'release'
+$releaseExe = Join-Path $releaseDir 'GlobalHotkey.exe'
+New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
+try {
+    Copy-Item $binExe $releaseExe -Force -ErrorAction Stop
+    Write-Host "Build succeeded: $binExe (synced to $releaseExe)" -ForegroundColor Green
+} catch {
+    Write-Host "Build succeeded: $binExe (warning: $releaseExe is in use and was not overwritten)" -ForegroundColor Yellow
+}
