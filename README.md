@@ -1,6 +1,6 @@
 # Global Hotkey
 
-一个轻量、优雅、零外部依赖的 Windows 全局快捷键与效率工具（单文件 `.exe`，约 115 KB），基于 `.NET Framework 4.8` + WPF + 原生 Win32 / COM API 构建。
+一个轻量、优雅、零外部依赖的 Windows 全局快捷键与效率工具（单文件 `.exe`，约 124 KB），基于 `.NET Framework 4.8` + WPF + 原生 Win32 / COM API 构建。
 
 ## 主要功能
 
@@ -25,7 +25,25 @@
 ### 3. 界面、托盘与配置
 - **自动跟随系统深浅色主题**：实时响应 Windows 浅色/深色模式，支持 Win11 圆角与深色标题栏。
 - **系统托盘常驻**：默认启动打开主界面，可在底部开启「启动直接到托盘」与「开机自启动」；关闭主窗口自动隐藏到托盘，单实例防多开。
-- **绿色便携配置 & YAML 导出**：配置保存在同目录 `config.json`，支持一键导出精简跨机便携的 `.yaml` 配置（应用项仅导出显示名、类型、状态与快捷键，不绑定本机路径）。
+- **绿色便携配置 & YAML 导入/导出**：配置保存在同目录 `config.json`，支持一键导出精简跨机便携的 `.yaml` 配置（应用项仅导出显示名、类型、状态与快捷键，不绑定本机路径），并支持在另一台电脑一键导入 YAML、自动按名称扫描并重新关联本机应用与 PWA。
+
+## 默认快捷键配置
+
+仓库内置了跨机便携的默认配置文件：[配置/global-hotkey-config.yaml](配置/global-hotkey-config.yaml)。在新电脑运行程序后，点击主界面底部的 **「导入 YAML」** 选择该文件，即可一键恢复全部快捷键并自动匹配本机对应的应用与 PWA。
+
+### 预设自定义应用快捷键
+| 快捷键 | 应用 | 类型 |
+| --- | --- | --- |
+| `Ctrl + Alt + F1` | ChatGPT PWA | PWA |
+| `Ctrl + Alt + F2` | DeepSeek | PWA |
+| `Ctrl + Alt + F3` | Claude PWA | PWA |
+| `Ctrl + Alt + F4` | 豆包 | PWA |
+| `Ctrl + Alt + F5` | Gemini PWA | PWA |
+
+### 预设常规选项
+- `show_volume_osd: true`：启用音量调节底部浮层提示
+- `start_minimized_to_tray: true`：启动后直接最小化到系统托盘
+- `start_with_windows: true`：启用开机自启动
 
 ## 下载与编译
 

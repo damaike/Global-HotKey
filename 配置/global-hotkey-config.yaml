@@ -1,0 +1,44 @@
+# Global Hotkey 配置文件
+show_volume_osd: true
+start_minimized_to_tray: true
+start_with_windows: true
+
+built_in_actions:
+  - action_id: WindowThreeQuarters
+    title: 窗口居中 · 3/4 宽
+    enabled: true
+    hotkey: Win + F9
+  - action_id: WindowTwoThirds
+    title: 窗口居中 · 2/3 宽
+    enabled: true
+    hotkey: Win + F10
+  - action_id: VolumeDown
+    title: "减小音量 4%"
+    enabled: true
+    hotkey: Win + F11
+  - action_id: VolumeUp
+    title: "增大音量 4%"
+    enabled: true
+    hotkey: Win + F12
+
+custom_hotkeys:
+  - name: ChatGPT PWA
+    kind: PWA
+    enabled: true
+    hotkey: Ctrl + Alt + F1
+  - name: DeepSeek
+    kind: PWA
+    enabled: true
+    hotkey: Ctrl + Alt + F2
+  - name: Claude PWA
+    kind: PWA
+    enabled: true
+    hotkey: Ctrl + Alt + F3
+  - name: 豆包
+    kind: PWA
+    enabled: true
+    hotkey: Ctrl + Alt + F4
+  - name: Gemini PWA
+    kind: PWA
+    enabled: true
+    hotkey: Ctrl + Alt + F5

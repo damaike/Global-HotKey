@@ -119,5 +119,141 @@ namespace GlobalHotkey.Models
                    vk == 0xA4 || vk == 0xA5 ||
                    vk == 0x5B || vk == 0x5C;
         }
+
+        public static bool TryParse(string text, out HotkeyBinding binding)
+        {
+            binding = new HotkeyBinding();
+            if (string.IsNullOrWhiteSpace(text)) return false;
+            string trimmed = text.Trim();
+            if (trimmed == "未设置") return false;
+
+            string[] parts = trimmed.Split('+');
+            uint mods = 0;
+            uint vk = 0;
+
+            for (int i = 0; i < parts.Length; i++)
+            {
+                string token = parts[i].Trim();
+                if (token.Length == 0) continue;
+                string upper = token.ToUpperInvariant();
+
+                if (upper == "CTRL" || upper == "CONTROL")
+                {
+                    mods |= MOD_CONTROL;
+                }
+                else if (upper == "ALT")
+                {
+                    mods |= MOD_ALT;
+                }
+                else if (upper == "SHIFT")
+                {
+                    mods |= MOD_SHIFT;
+                }
+                else if (upper == "WIN" || upper == "WINDOWS" || upper == "META")
+                {
+                    mods |= MOD_WIN;
+                }
+                else
+                {
+                    uint parsedVk = ParseVirtualKeyName(token);
+                    if (parsedVk == 0) return false;
+                    vk = parsedVk;
+                }
+            }
+
+            if (mods == 0 || vk == 0) return false;
+            binding = new HotkeyBinding(mods, vk);
+            return true;
+        }
+
+        private static uint ParseVirtualKeyName(string token)
+        {
+            if (string.IsNullOrEmpty(token)) return 0;
+            string upper = token.ToUpperInvariant();
+
+            if (upper.Length == 1)
+            {
+                char c = upper[0];
+                if (c >= '0' && c <= '9') return (uint)c;
+                if (c >= 'A' && c <= 'Z') return (uint)c;
+                switch (c)
+                {
+                    case ';': return 0xBA;
+                    case '=': return 0xBB;
+                    case ',': return 0xBC;
+                    case '-': return 0xBD;
+                    case '.': return 0xBE;
+                    case '/': return 0xBF;
+                    case '`': return 0xC0;
+                    case '[': return 0xDB;
+                    case '\\': return 0xDC;
+                    case ']': return 0xDD;
+                    case '\'': return 0xDE;
+                }
+            }
+
+            if (upper.StartsWith("F") && upper.Length >= 2 && upper.Length <= 3)
+            {
+                int fNum;
+                if (int.TryParse(upper.Substring(1), out fNum) && fNum >= 1 && fNum <= 24)
+                {
+                    return (uint)(0x70 + fNum - 1);
+                }
+            }
+
+            if (upper.StartsWith("NUM") && upper.Length == 4)
+            {
+                char n = upper[3];
+                if (n >= '0' && n <= '9') return (uint)(0x60 + (n - '0'));
+                if (n == '*') return 0x6A;
+                if (n == '+') return 0x6B;
+                if (n == '-') return 0x6D;
+                if (n == '.') return 0x6E;
+                if (n == '/') return 0x6F;
+            }
+
+            if (upper.StartsWith("VK_") && upper.Length > 3)
+            {
+                uint hexVk;
+                if (uint.TryParse(upper.Substring(3), System.Globalization.NumberStyles.HexNumber, null, out hexVk))
+                {
+                    return hexVk;
+                }
+            }
+
+            switch (upper)
+            {
+                case "SPACE": return 0x20;
+                case "TAB": return 0x09;
+                case "ENTER":
+                case "RETURN": return 0x0D;
+                case "BACKSPACE":
+                case "BACK": return 0x08;
+                case "ESC":
+                case "ESCAPE": return 0x1B;
+                case "PGUP":
+                case "PAGEUP": return 0x21;
+                case "PGDN":
+                case "PAGEDOWN": return 0x22;
+                case "END": return 0x23;
+                case "HOME": return 0x24;
+                case "LEFT": return 0x25;
+                case "UP": return 0x26;
+                case "RIGHT": return 0x27;
+                case "DOWN": return 0x28;
+                case "INS":
+                case "INSERT": return 0x2D;
+                case "DEL":
+                case "DELETE": return 0x2E;
+            }
+
+            Key wpfKey;
+            if (Enum.TryParse<Key>(token, true, out wpfKey) && wpfKey != Key.None)
+            {
+                return (uint)KeyInterop.VirtualKeyFromKey(wpfKey);
+            }
+
+            return 0;
+        }
     }
 }

@@ -6,3 +6,5 @@ obj/
 config.json
 *.yaml
 *.yml
+!配置/*.yaml
+!配置/*.yml

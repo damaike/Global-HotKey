@@ -345,6 +345,64 @@ namespace GlobalHotkey.UI
             ConfigService.Save(_app.Config);
         }
 
+        private void ImportYamlBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "从 YAML 导入配置",
+                Filter = "YAML 配置文件 (*.yaml;*.yml)|*.yaml;*.yml|所有文件 (*.*)|*.*",
+                CheckFileExists = true
+            };
+
+            if (dlg.ShowDialog(this) != true) return;
+
+            string filePath = dlg.FileName;
+            ImportYamlBtn.IsEnabled = false;
+            ImportYamlBtn.Content = "导入中...";
+
+            AppDiscoveryService.DiscoverAsync(delegate(List<DiscoverableApp> discoveredApps)
+            {
+                Dispatcher.BeginInvoke(new Action(delegate
+                {
+                    try
+                    {
+                        YamlImportSummary summary = ConfigService.ImportFromYamlFile(filePath, _app.Config, discoveredApps);
+                        if (summary.StartWithWindows.HasValue)
+                        {
+                            _app.SetAutoStart(summary.StartWithWindows.Value);
+                        }
+                        _iconCache.Clear();
+                        _app.SaveAndReloadHotkeys();
+                        RefreshView();
+
+                        var msg = new System.Text.StringBuilder();
+                        msg.AppendLine("配置导入完成：");
+                        msg.AppendLine("• 已更新内置快捷键：" + summary.BuiltInUpdated + " 项");
+                        msg.AppendLine("• 已匹配并导入应用/文件：" + summary.CustomMatched + " 项");
+                        if (summary.UnmatchedApps.Count > 0)
+                        {
+                            msg.AppendLine("• 本机未找到以下应用（已跳过）：");
+                            for (int i = 0; i < summary.UnmatchedApps.Count; i++)
+                            {
+                                msg.AppendLine("  - " + summary.UnmatchedApps[i]);
+                            }
+                        }
+
+                        MessageBox.Show(this, msg.ToString().TrimEnd(), "导入成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                    }
+                    catch (Exception ex)
+                    {
+                        MessageBox.Show(this, "导入失败：" + ex.Message, "导入失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                    finally
+                    {
+                        ImportYamlBtn.IsEnabled = true;
+                        ImportYamlBtn.Content = "导入 YAML";
+                    }
+                }));
+            });
+        }
+
         private void ExportYamlBtn_Click(object sender, RoutedEventArgs e)
         {
             var dlg = new Microsoft.Win32.SaveFileDialog
