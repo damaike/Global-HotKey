@@ -53,6 +53,7 @@ namespace GlobalHotkey
             StartWakeupListener();
 
             ThemeService.Initialize();
+            AutoStartService.SyncIfMoved();
             _config = ConfigService.Load();
 
             _hotkeyManager = new HotkeyManager();
