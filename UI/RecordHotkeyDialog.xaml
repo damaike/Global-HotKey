@@ -46,7 +46,7 @@
                            Foreground="{DynamicResource TextPrimaryBrush}"
                            HorizontalAlignment="Center" />
                 <TextBlock x:Name="HintText"
-                           Text="按 Backspace 可清空"
+                           Text="Enter 确定 · Esc 清空或退出 · Backspace 清空"
                            FontSize="11.5"
                            Foreground="{DynamicResource TextTertiaryBrush}"
                            HorizontalAlignment="Center"
@@ -69,7 +69,9 @@
                     Click="ResetDefaultBtn_Click" />
 
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-                <Button Content="取消"
+                <Button x:Name="CancelBtn"
+                        Content="取消"
+                        IsCancel="True"
                         Style="{StaticResource SubtleButtonStyle}"
                         Width="72"
                         Margin="0,0,8,0"

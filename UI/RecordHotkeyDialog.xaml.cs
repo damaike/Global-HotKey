@@ -52,10 +52,39 @@ namespace GlobalHotkey.UI
 
             uint mods = CaptureCurrentModifiers();
 
-            // Esc with no modifiers closes dialog
+            // Tab -> jump to Save / Cancel button
+            if (vk == 0x09 && mods == 0)
+            {
+                if (SaveBtn.IsEnabled) SaveBtn.Focus();
+                else CancelBtn.Focus();
+                e.Handled = true;
+                return;
+            }
+
+            // Enter -> directly save if valid and no conflict
+            if (vk == 0x0D && mods == 0)
+            {
+                UpdateDisplay();
+                if (SaveBtn.IsEnabled)
+                {
+                    DialogResult = true;
+                }
+                e.Handled = true;
+                return;
+            }
+
+            // Esc -> clear hotkey if set; otherwise close dialog
             if (vk == 0x1B && mods == 0)
             {
-                DialogResult = false;
+                if (_currentBinding != null && _currentBinding.IsValid)
+                {
+                    _currentBinding = new HotkeyBinding();
+                    UpdateDisplay();
+                }
+                else
+                {
+                    DialogResult = false;
+                }
                 e.Handled = true;
                 return;
             }
