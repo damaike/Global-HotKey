@@ -20,6 +20,10 @@ namespace GlobalHotkey.UI
             public string Subtitle { get { return App.Subtitle; } }
             public string KindLabel { get { return App.KindLabel; } }
             public ImageSource Icon { get { return App.Icon; } }
+            public Visibility FallbackVisibility
+            {
+                get { return App.Icon == null ? Visibility.Visible : Visibility.Collapsed; }
+            }
             public string NameInitial
             {
                 get

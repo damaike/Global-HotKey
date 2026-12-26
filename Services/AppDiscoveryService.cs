@@ -381,18 +381,19 @@ namespace GlobalHotkey.Services
                                 : TargetKinds.EdgePwa;
                         }
 
+                        string shellTarget = "shell:AppsFolder\\" + path;
                         var app = new DiscoverableApp
                         {
                             Name = name,
                             Kind = kind,
-                            Target = "shell:AppsFolder\\" + path,
+                            Target = shellTarget,
                             Arguments = string.Empty,
                             WorkingDirectory = string.Empty,
                             AppUserModelId = path,
                             ExecutablePath = string.Empty,
                             IconPath = string.Empty,
                             IconIndex = 0,
-                            Icon = null
+                            Icon = ExtractShellItemIcon(shellTarget)
                         };
                         results.Add(app);
                     }
@@ -475,12 +476,25 @@ namespace GlobalHotkey.Services
         {
             try
             {
-                string pathToUse = primaryPath;
+                string expandedPrimary = string.IsNullOrEmpty(primaryPath) ? string.Empty : Environment.ExpandEnvironmentVariables(primaryPath);
+                string expandedFallback = string.IsNullOrEmpty(fallbackPath) ? string.Empty : Environment.ExpandEnvironmentVariables(fallbackPath);
+
+                if (expandedPrimary.StartsWith("shell:AppsFolder\\", StringComparison.OrdinalIgnoreCase))
+                {
+                    return ExtractShellItemIcon(expandedPrimary);
+                }
+
+                string pathToUse = expandedPrimary;
                 if (string.IsNullOrEmpty(pathToUse) || !File.Exists(pathToUse))
                 {
-                    pathToUse = fallbackPath;
+                    pathToUse = expandedFallback;
                 }
                 if (string.IsNullOrEmpty(pathToUse)) return null;
+
+                if (pathToUse.StartsWith("shell:AppsFolder\\", StringComparison.OrdinalIgnoreCase))
+                {
+                    return ExtractShellItemIcon(pathToUse);
+                }
 
                 // Direct .ico file -> load cleanly with BitmapDecoder
                 if (pathToUse.EndsWith(".ico", StringComparison.OrdinalIgnoreCase) && File.Exists(pathToUse))
@@ -549,6 +563,102 @@ namespace GlobalHotkey.Services
             {
             }
             return null;
+        }
+
+        public static ImageSource ExtractShellItemIcon(string parsingName)
+        {
+            if (string.IsNullOrEmpty(parsingName)) return null;
+            Win32.IShellItemImageFactory factory = null;
+            try
+            {
+                Guid iid = new Guid("bcc18b79-ba16-442f-80c4-8a59c30c463b");
+                int hr = Win32.SHCreateItemFromParsingName(parsingName, IntPtr.Zero, ref iid, out factory);
+                if (hr != 0 || factory == null) return null;
+
+                var size = new Win32.SIZE { cx = 48, cy = 48 };
+                IntPtr hbm = IntPtr.Zero;
+
+                // Try real AppX/PWA logo thumbnail first (SIIGBF_THUMBNAILONLY | SIIGBF_BIGGERSIZEOK = 0x09),
+                // then SIIGBF_RESIZETOFIT (0x00), then SIIGBF_ICONONLY (0x04).
+                int[] flagAttempts = new int[] { 0x09, 0x00, 0x04 };
+                for (int i = 0; i < flagAttempts.Length; i++)
+                {
+                    hr = factory.GetImage(size, flagAttempts[i], out hbm);
+                    if (hr == 0 && hbm != IntPtr.Zero) break;
+                    hbm = IntPtr.Zero;
+                }
+
+                if (hbm == IntPtr.Zero) return null;
+                try
+                {
+                    return HBitmapToBitmapSource(hbm);
+                }
+                finally
+                {
+                    Win32.DeleteObject(hbm);
+                }
+            }
+            catch
+            {
+                return null;
+            }
+            finally
+            {
+                if (factory != null) Marshal.ReleaseComObject(factory);
+            }
+        }
+
+        private static ImageSource HBitmapToBitmapSource(IntPtr hBitmap)
+        {
+            Win32.BITMAP bm;
+            if (Win32.GetObject(hBitmap, Marshal.SizeOf(typeof(Win32.BITMAP)), out bm) == 0 ||
+                bm.bmWidth <= 0 || bm.bmHeight <= 0)
+            {
+                return null;
+            }
+
+            int width = bm.bmWidth;
+            int height = bm.bmHeight;
+            int stride = width * 4;
+            byte[] pixels = new byte[stride * height];
+
+            var bmi = new Win32.BITMAPINFOHEADER
+            {
+                biSize = (uint)Marshal.SizeOf(typeof(Win32.BITMAPINFOHEADER)),
+                biWidth = width,
+                biHeight = -height, // top-down DIB
+                biPlanes = 1,
+                biBitCount = 32,
+                biCompression = 0 // BI_RGB
+            };
+
+            IntPtr hdc = Win32.GetDC(IntPtr.Zero);
+            int lines;
+            try
+            {
+                lines = Win32.GetDIBits(hdc, hBitmap, 0, (uint)height, pixels, ref bmi, 0);
+            }
+            finally
+            {
+                Win32.ReleaseDC(IntPtr.Zero, hdc);
+            }
+
+            if (lines == 0) return null;
+
+            bool hasAlpha = false;
+            for (int i = 3; i < pixels.Length; i += 4)
+            {
+                if (pixels[i] != 0)
+                {
+                    hasAlpha = true;
+                    break;
+                }
+            }
+
+            PixelFormat format = hasAlpha ? PixelFormats.Pbgra32 : PixelFormats.Bgr32;
+            BitmapSource src = BitmapSource.Create(width, height, 96, 96, format, null, pixels, stride);
+            src.Freeze();
+            return src;
         }
 
         private static ImageSource HIconToBitmapSource(IntPtr hIcon)

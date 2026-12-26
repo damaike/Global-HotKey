@@ -245,7 +245,9 @@
                                     </Grid.ColumnDefinitions>
 
                                     <Grid Grid.Column="0" Width="26" Height="26" HorizontalAlignment="Left" VerticalAlignment="Center">
-                                        <Border Background="{DynamicResource SubtleSurfaceBrush}" CornerRadius="6">
+                                        <Border Background="{DynamicResource SubtleSurfaceBrush}"
+                                                CornerRadius="6"
+                                                Visibility="{Binding FallbackVisibility}">
                                             <TextBlock Text="{Binding NameInitial}"
                                                        FontSize="12"
                                                        FontWeight="SemiBold"

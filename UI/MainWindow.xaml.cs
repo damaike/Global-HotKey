@@ -22,6 +22,10 @@ namespace GlobalHotkey.UI
             public string HotkeyDisplay { get { return Entry.Hotkey != null ? Entry.Hotkey.DisplayText : "未设置"; } }
             public bool Enabled { get { return Entry.Enabled; } }
             public ImageSource Icon { get; set; }
+            public Visibility FallbackVisibility
+            {
+                get { return Icon == null ? Visibility.Visible : Visibility.Collapsed; }
+            }
             public Thickness DividerThickness { get; set; }
             public string ErrorMessage { get; set; }
             public Visibility ErrorVisibility
@@ -178,13 +182,17 @@ namespace GlobalHotkey.UI
 
         private ImageSource GetCachedIcon(CustomHotkeyEntry entry)
         {
-            string key = (entry.IconPath ?? string.Empty) + "|" + entry.IconIndex + "|" + (entry.Target ?? string.Empty);
+            string key = (entry.IconPath ?? string.Empty) + "|" + entry.IconIndex + "|" + (entry.Target ?? string.Empty) + "|" + (entry.AppUserModelId ?? string.Empty);
             ImageSource cached;
             if (_iconCache.TryGetValue(key, out cached))
             {
                 return cached;
             }
             ImageSource icon = AppDiscoveryService.ExtractIconSource(entry.IconPath, entry.IconIndex, entry.Target);
+            if (icon == null && !string.IsNullOrEmpty(entry.AppUserModelId))
+            {
+                icon = AppDiscoveryService.ExtractShellItemIcon("shell:AppsFolder\\" + entry.AppUserModelId);
+            }
             _iconCache[key] = icon;
             return icon;
         }
