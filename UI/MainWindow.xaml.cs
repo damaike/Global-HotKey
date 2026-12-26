@@ -1,0 +1,391 @@
+using System;
+using System.Collections.Generic;
+using System.ComponentModel;
+using System.Diagnostics;
+using System.IO;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Shapes;
+using GlobalHotkey.Models;
+using GlobalHotkey.Services;
+
+namespace GlobalHotkey.UI
+{
+    public partial class MainWindow : Window
+    {
+        private class CustomRowViewModel
+        {
+            public CustomHotkeyEntry Entry { get; set; }
+            public string Name { get { return Entry.Name; } }
+            public string KindLabel { get { return TargetKinds.GetDisplayLabel(Entry.Kind); } }
+            public string HotkeyDisplay { get { return Entry.Hotkey != null ? Entry.Hotkey.DisplayText : "未设置"; } }
+            public bool Enabled { get { return Entry.Enabled; } }
+            public ImageSource Icon { get; set; }
+            public Thickness DividerThickness { get; set; }
+            public string ErrorMessage { get; set; }
+            public Visibility ErrorVisibility
+            {
+                get { return string.IsNullOrEmpty(ErrorMessage) ? Visibility.Collapsed : Visibility.Visible; }
+            }
+            public string NameInitial
+            {
+                get
+                {
+                    if (string.IsNullOrEmpty(Entry.Name)) return "?";
+                    return Entry.Name.Substring(0, 1).ToUpperInvariant();
+                }
+            }
+            public string Subtitle
+            {
+                get
+                {
+                    if (Entry.Kind == TargetKinds.File) return Entry.Target;
+                    if (!string.IsNullOrEmpty(Entry.ExecutablePath)) return System.IO.Path.GetFileName(Entry.ExecutablePath);
+                    return Entry.Target;
+                }
+            }
+        }
+
+        private class BuiltInRowViewModel
+        {
+            public BuiltInActionConfig Config { get; set; }
+            public string Title { get { return AppConfig.GetBuiltInTitle(Config.ActionId); } }
+            public string Description { get { return AppConfig.GetBuiltInDescription(Config.ActionId); } }
+            public string HotkeyDisplay { get { return Config.Hotkey != null ? Config.Hotkey.DisplayText : "未设置"; } }
+            public bool Enabled { get { return Config.Enabled; } }
+            public string IconGlyph { get; set; }
+            public Thickness DividerThickness { get; set; }
+            public string ErrorMessage { get; set; }
+            public Visibility ErrorVisibility
+            {
+                get { return string.IsNullOrEmpty(ErrorMessage) ? Visibility.Collapsed : Visibility.Visible; }
+            }
+        }
+
+        private readonly App _app;
+        private readonly Dictionary<string, ImageSource> _iconCache = new Dictionary<string, ImageSource>();
+
+        public MainWindow(App app)
+        {
+            InitializeComponent();
+            _app = app;
+
+            SourceInitialized += delegate { ThemeService.ApplyWindowChromeAttributes(this); };
+            Loaded += delegate { RefreshView(); };
+            ThemeService.ThemeChanged += OnThemeChanged;
+        }
+
+        private void OnThemeChanged(object sender, EventArgs e)
+        {
+            Dispatcher.BeginInvoke(new Action(UpdatePauseBadge));
+        }
+
+        protected override void OnClosed(EventArgs e)
+        {
+            ThemeService.ThemeChanged -= OnThemeChanged;
+            base.OnClosed(e);
+        }
+
+        protected override void OnClosing(CancelEventArgs e)
+        {
+            if (!_app.IsExiting)
+            {
+                e.Cancel = true;
+                Hide();
+                return;
+            }
+            base.OnClosing(e);
+        }
+
+        public void RefreshView()
+        {
+            AppConfig cfg = _app.Config;
+            if (cfg == null) return;
+
+            UpdatePauseBadge();
+
+            // Custom hotkeys
+            var customRows = new List<CustomRowViewModel>();
+            for (int i = 0; i < cfg.CustomHotkeys.Count; i++)
+            {
+                CustomHotkeyEntry entry = cfg.CustomHotkeys[i];
+                string err;
+                _app.Hotkeys.RegistrationErrors.TryGetValue("custom:" + entry.Id, out err);
+
+                customRows.Add(new CustomRowViewModel
+                {
+                    Entry = entry,
+                    Icon = GetCachedIcon(entry),
+                    DividerThickness = i == 0 ? new Thickness(0) : new Thickness(0, 1, 0, 0),
+                    ErrorMessage = err
+                });
+            }
+
+            CustomHotkeysList.ItemsSource = customRows;
+            CustomCountText.Text = customRows.Count + " 项";
+            EmptyCustomCard.Visibility = customRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            CustomListCard.Visibility = customRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            // Built-in hotkeys
+            var builtInRows = new List<BuiltInRowViewModel>();
+            for (int i = 0; i < cfg.BuiltInActions.Count; i++)
+            {
+                BuiltInActionConfig action = cfg.BuiltInActions[i];
+                string err;
+                _app.Hotkeys.RegistrationErrors.TryGetValue("builtin:" + action.ActionId, out err);
+
+                builtInRows.Add(new BuiltInRowViewModel
+                {
+                    Config = action,
+                    IconGlyph = GetBuiltInGlyph(action.ActionId),
+                    DividerThickness = i == 0 ? new Thickness(0) : new Thickness(0, 1, 0, 0),
+                    ErrorMessage = err
+                });
+            }
+            BuiltInHotkeysList.ItemsSource = builtInRows;
+
+            // Footer toggles
+            AutoStartToggle.IsChecked = AutoStartService.IsEnabled();
+            StartMinimizedToggle.IsChecked = cfg.StartMinimizedToTray;
+            VolumeOsdToggle.IsChecked = cfg.ShowVolumeOsd;
+        }
+
+        private void UpdatePauseBadge()
+        {
+            PauseToggleBtn.ApplyTemplate();
+            var pill = PauseToggleBtn.Template.FindName("StatusPill", PauseToggleBtn) as Border;
+            var dot = PauseToggleBtn.Template.FindName("StatusDot", PauseToggleBtn) as Ellipse;
+            var label = PauseToggleBtn.Template.FindName("StatusLabel", PauseToggleBtn) as TextBlock;
+            if (pill == null || dot == null || label == null) return;
+
+            bool paused = _app.Hotkeys.IsPaused;
+            if (paused)
+            {
+                pill.Background = (Brush)FindResource("WarningSoftBrush");
+                dot.Fill = (Brush)FindResource("WarningBrush");
+                label.Foreground = (Brush)FindResource("WarningBrush");
+                label.Text = "已暂停（点击恢复）";
+            }
+            else
+            {
+                pill.Background = (Brush)FindResource("SuccessSoftBrush");
+                dot.Fill = (Brush)FindResource("SuccessBrush");
+                label.Foreground = (Brush)FindResource("SuccessBrush");
+                label.Text = "热键运行中";
+            }
+        }
+
+        private ImageSource GetCachedIcon(CustomHotkeyEntry entry)
+        {
+            string key = (entry.IconPath ?? string.Empty) + "|" + entry.IconIndex + "|" + (entry.Target ?? string.Empty);
+            ImageSource cached;
+            if (_iconCache.TryGetValue(key, out cached))
+            {
+                return cached;
+            }
+            ImageSource icon = AppDiscoveryService.ExtractIconSource(entry.IconPath, entry.IconIndex, entry.Target);
+            _iconCache[key] = icon;
+            return icon;
+        }
+
+        private static string GetBuiltInGlyph(string actionId)
+        {
+            if (actionId == BuiltInActionIds.WindowThreeQuarters) return "\uE73F";
+            if (actionId == BuiltInActionIds.WindowTwoThirds) return "\uE740";
+            if (actionId == BuiltInActionIds.VolumeDown) return "\uE993";
+            if (actionId == BuiltInActionIds.VolumeUp) return "\uE767";
+            return "\uE713";
+        }
+
+        private void PauseToggleBtn_Click(object sender, RoutedEventArgs e)
+        {
+            _app.TogglePause();
+            RefreshView();
+        }
+
+        private void AddCustomBtn_Click(object sender, RoutedEventArgs e)
+        {
+            bool wasPaused = _app.Hotkeys.IsPaused;
+            _app.Hotkeys.SetPaused(true);
+            try
+            {
+                var dlg = new EditHotkeyDialog(null, delegate(HotkeyBinding b)
+                {
+                    return _app.FindConflictDescription(b, null, null);
+                });
+                dlg.Owner = this;
+                if (dlg.ShowDialog() == true)
+                {
+                    _app.Config.CustomHotkeys.Add(dlg.ResultEntry);
+                    _app.SaveAndReloadHotkeys();
+                }
+            }
+            finally
+            {
+                _app.Hotkeys.SetPaused(wasPaused);
+                if (!wasPaused) _app.Hotkeys.ApplyConfig(_app.Config);
+                RefreshView();
+            }
+        }
+
+        private void EditCustomBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var btn = sender as FrameworkElement;
+            var entry = btn != null ? btn.Tag as CustomHotkeyEntry : null;
+            if (entry == null) return;
+
+            bool wasPaused = _app.Hotkeys.IsPaused;
+            _app.Hotkeys.SetPaused(true);
+            try
+            {
+                var dlg = new EditHotkeyDialog(entry, delegate(HotkeyBinding b)
+                {
+                    return _app.FindConflictDescription(b, entry.Id, null);
+                });
+                dlg.Owner = this;
+                if (dlg.ShowDialog() == true)
+                {
+                    int idx = _app.Config.CustomHotkeys.IndexOf(entry);
+                    if (idx >= 0)
+                    {
+                        _app.Config.CustomHotkeys[idx] = dlg.ResultEntry;
+                        _app.SaveAndReloadHotkeys();
+                    }
+                }
+            }
+            finally
+            {
+                _app.Hotkeys.SetPaused(wasPaused);
+                if (!wasPaused) _app.Hotkeys.ApplyConfig(_app.Config);
+                RefreshView();
+            }
+        }
+
+        private void DeleteCustomBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var btn = sender as FrameworkElement;
+            var entry = btn != null ? btn.Tag as CustomHotkeyEntry : null;
+            if (entry == null) return;
+
+            _app.Config.CustomHotkeys.Remove(entry);
+            _app.SaveAndReloadHotkeys();
+            RefreshView();
+        }
+
+        private void CustomToggle_Click(object sender, RoutedEventArgs e)
+        {
+            var chk = sender as CheckBox;
+            var entry = chk != null ? chk.Tag as CustomHotkeyEntry : null;
+            if (entry == null) return;
+
+            entry.Enabled = chk.IsChecked == true;
+            _app.SaveAndReloadHotkeys();
+            RefreshView();
+        }
+
+        private void EditBuiltInBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var btn = sender as FrameworkElement;
+            var action = btn != null ? btn.Tag as BuiltInActionConfig : null;
+            if (action == null) return;
+
+            bool wasPaused = _app.Hotkeys.IsPaused;
+            _app.Hotkeys.SetPaused(true);
+            try
+            {
+                string title = AppConfig.GetBuiltInTitle(action.ActionId);
+                HotkeyBinding defaultBinding = AppConfig.GetDefaultBuiltInHotkey(action.ActionId);
+
+                var dlg = new RecordHotkeyDialog(title, action.Hotkey, defaultBinding, delegate(HotkeyBinding b)
+                {
+                    return _app.FindConflictDescription(b, null, action.ActionId);
+                });
+                dlg.Owner = this;
+                if (dlg.ShowDialog() == true)
+                {
+                    action.Hotkey = dlg.ResultBinding;
+                    _app.SaveAndReloadHotkeys();
+                }
+            }
+            finally
+            {
+                _app.Hotkeys.SetPaused(wasPaused);
+                if (!wasPaused) _app.Hotkeys.ApplyConfig(_app.Config);
+                RefreshView();
+            }
+        }
+
+        private void BuiltInToggle_Click(object sender, RoutedEventArgs e)
+        {
+            var chk = sender as CheckBox;
+            var action = chk != null ? chk.Tag as BuiltInActionConfig : null;
+            if (action == null) return;
+
+            action.Enabled = chk.IsChecked == true;
+            _app.SaveAndReloadHotkeys();
+            RefreshView();
+        }
+
+        private void AutoStartToggle_Click(object sender, RoutedEventArgs e)
+        {
+            bool enabled = AutoStartToggle.IsChecked == true;
+            _app.SetAutoStart(enabled);
+        }
+
+        private void StartMinimizedToggle_Click(object sender, RoutedEventArgs e)
+        {
+            _app.Config.StartMinimizedToTray = StartMinimizedToggle.IsChecked == true;
+            ConfigService.Save(_app.Config);
+        }
+
+        private void VolumeOsdToggle_Click(object sender, RoutedEventArgs e)
+        {
+            _app.Config.ShowVolumeOsd = VolumeOsdToggle.IsChecked == true;
+            ConfigService.Save(_app.Config);
+        }
+
+        private void ExportYamlBtn_Click(object sender, RoutedEventArgs e)
+        {
+            var dlg = new Microsoft.Win32.SaveFileDialog
+            {
+                Title = "导出配置为 YAML",
+                Filter = "YAML 配置文件 (*.yaml;*.yml)|*.yaml;*.yml|所有文件 (*.*)|*.*",
+                FileName = "global-hotkey-config.yaml",
+                DefaultExt = ".yaml"
+            };
+
+            if (dlg.ShowDialog(this) == true)
+            {
+                try
+                {
+                    ConfigService.ExportToYamlFile(_app.Config, AutoStartService.IsEnabled(), dlg.FileName);
+                    MessageBox.Show(this, "配置已成功导出至：\n" + dlg.FileName, "导出成功", MessageBoxButton.OK, MessageBoxImage.Information);
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show(this, "导出失败：" + ex.Message, "导出失败", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+            }
+        }
+
+        private void OpenConfigFolderBtn_Click(object sender, RoutedEventArgs e)
+        {
+            try
+            {
+                string cfgPath = ConfigService.ConfigFilePath;
+                if (File.Exists(cfgPath))
+                {
+                    Process.Start("explorer.exe", "/select,\"" + cfgPath + "\"");
+                }
+                else
+                {
+                    Process.Start("explorer.exe", AppDomain.CurrentDomain.BaseDirectory);
+                }
+            }
+            catch
+            {
+            }
+        }
+    }
+}

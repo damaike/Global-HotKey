@@ -1,0 +1,85 @@
+<Window x:Class="GlobalHotkey.UI.RecordHotkeyDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="修改快捷键"
+        Width="400"
+        Height="250"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False"
+        FontFamily="Segoe UI Variable Text, Segoe UI, Microsoft YaHei UI"
+        Background="{DynamicResource WindowBgBrush}">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <StackPanel Grid.Row="0" Margin="0,0,0,14">
+            <TextBlock x:Name="ActionTitleText"
+                       FontSize="15"
+                       FontWeight="SemiBold"
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
+            <TextBlock Text="请直接按下想要设置的组合键（需包含 Ctrl / Alt / Shift / Win）"
+                       FontSize="12"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
+                       Margin="0,4,0,0" />
+        </StackPanel>
+
+        <Border x:Name="RecorderBorder"
+                Grid.Row="1"
+                Background="{DynamicResource SurfaceBrush}"
+                BorderBrush="{DynamicResource AccentBrush}"
+                BorderThickness="1.5"
+                CornerRadius="10"
+                Focusable="True"
+                Cursor="Hand"
+                MouseLeftButtonDown="RecorderBorder_MouseLeftButtonDown"
+                PreviewKeyDown="RecorderBorder_PreviewKeyDown">
+            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <TextBlock x:Name="RecordedKeyText"
+                           Text="按下组合键..."
+                           FontSize="18"
+                           FontWeight="SemiBold"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           HorizontalAlignment="Center" />
+                <TextBlock x:Name="HintText"
+                           Text="按 Backspace 可清空"
+                           FontSize="11.5"
+                           Foreground="{DynamicResource TextTertiaryBrush}"
+                           HorizontalAlignment="Center"
+                           Margin="0,5,0,0" />
+            </StackPanel>
+        </Border>
+
+        <TextBlock x:Name="WarningText"
+                   Grid.Row="2"
+                   FontSize="12"
+                   Foreground="{DynamicResource WarningBrush}"
+                   Margin="0,8,0,0"
+                   Visibility="Collapsed" />
+
+        <Grid Grid.Row="3" Margin="0,16,0,0">
+            <Button x:Name="ResetDefaultBtn"
+                    Content="恢复默认"
+                    Style="{StaticResource SubtleButtonStyle}"
+                    HorizontalAlignment="Left"
+                    Click="ResetDefaultBtn_Click" />
+
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                <Button Content="取消"
+                        Style="{StaticResource SubtleButtonStyle}"
+                        Width="72"
+                        Margin="0,0,8,0"
+                        Click="CancelBtn_Click" />
+                <Button x:Name="SaveBtn"
+                        Content="确定"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Width="72"
+                        Click="SaveBtn_Click" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Window>
