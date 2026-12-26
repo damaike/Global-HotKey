@@ -161,7 +161,11 @@ namespace GlobalHotkey
 
         public void SaveAndReloadHotkeys()
         {
-            ConfigService.Save(_config);
+            string err;
+            if (!ConfigService.Save(_config, out err) && _mainWindow != null && _mainWindow.IsVisible)
+            {
+                MessageBox.Show(_mainWindow, "保存配置失败，请检查程序所在目录是否有写入权限：\n" + err, "保存失败", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
             _hotkeyManager.ApplyConfig(_config);
         }
 

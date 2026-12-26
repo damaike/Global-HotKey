@@ -55,14 +55,34 @@ namespace GlobalHotkey.Services
             }
             catch
             {
+                try
+                {
+                    string path = ConfigFilePath;
+                    if (File.Exists(path))
+                    {
+                        File.Copy(path, path + ".bak", true);
+                    }
+                }
+                catch
+                {
+                }
                 AppConfig fallback = AppConfig.CreateDefault();
                 return fallback;
             }
         }
 
-        public static void Save(AppConfig config)
+        public static bool Save(AppConfig config)
         {
-            if (config == null) return;
+            string ignored;
+            return Save(config, out ignored);
+        }
+
+        public static bool Save(AppConfig config, out string errorMessage)
+        {
+            errorMessage = null;
+            if (config == null) return false;
+            string path = ConfigFilePath;
+            string tmp = path + ".tmp";
             try
             {
                 config.EnsureBuiltInDefaults();
@@ -75,17 +95,22 @@ namespace GlobalHotkey.Services
                 }
 
                 string pretty = PrettyPrintJson(rawJson);
-                string path = ConfigFilePath;
-                string tmp = path + ".tmp";
                 File.WriteAllText(tmp, pretty, new UTF8Encoding(false));
                 if (File.Exists(path))
                 {
-                    File.Delete(path);
+                    File.Replace(tmp, path, null);
                 }
-                File.Move(tmp, path);
+                else
+                {
+                    File.Move(tmp, path);
+                }
+                return true;
             }
-            catch
+            catch (Exception ex)
             {
+                errorMessage = ex.Message;
+                try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+                return false;
             }
         }
 
