@@ -11,6 +11,8 @@ namespace GlobalHotkey.Services
         {
             public Win32.RECT OriginalRect;
             public bool WasMaximized;
+            public bool HasPlacement;
+            public Win32.WINDOWPLACEMENT OriginalPlacement;
             public double AppliedFraction;
             public Win32.RECT AppliedRect;
         }
@@ -44,6 +46,13 @@ namespace GlobalHotkey.Services
                 {
                     return false;
                 }
+            }
+
+            // Skip fixed-size / non-resizable windows (dialogs without WS_THICKFRAME)
+            int style = Win32.GetWindowLong(hWnd, Win32.GWL_STYLE);
+            if ((style & Win32.WS_THICKFRAME) == 0)
+            {
+                return false;
             }
 
             PruneClosedWindows();
@@ -148,14 +157,12 @@ namespace GlobalHotkey.Services
                 OriginalRect = currentRect
             };
 
-            if (isZoomed)
+            var wp = new Win32.WINDOWPLACEMENT();
+            wp.length = Marshal.SizeOf(typeof(Win32.WINDOWPLACEMENT));
+            if (Win32.GetWindowPlacement(hWnd, ref wp))
             {
-                var wp = new Win32.WINDOWPLACEMENT();
-                wp.length = Marshal.SizeOf(typeof(Win32.WINDOWPLACEMENT));
-                if (Win32.GetWindowPlacement(hWnd, ref wp) && wp.rcNormalPosition.Width > 0 && wp.rcNormalPosition.Height > 0)
-                {
-                    state.OriginalRect = wp.rcNormalPosition;
-                }
+                state.HasPlacement = true;
+                state.OriginalPlacement = wp;
             }
 
             return state;
@@ -163,6 +170,14 @@ namespace GlobalHotkey.Services
 
         private static bool RestoreWindow(IntPtr hWnd, SavedWindowState saved)
         {
+            if (saved.WasMaximized && saved.HasPlacement)
+            {
+                Win32.WINDOWPLACEMENT wp = saved.OriginalPlacement;
+                wp.length = Marshal.SizeOf(typeof(Win32.WINDOWPLACEMENT));
+                wp.showCmd = Win32.SW_MAXIMIZE;
+                return Win32.SetWindowPlacement(hWnd, ref wp);
+            }
+
             if (saved.OriginalRect.Width > 0 && saved.OriginalRect.Height > 0)
             {
                 Win32.SetWindowPos(
