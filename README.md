@@ -4,9 +4,20 @@
 
 ## 界面预览
 
-| 主界面 | 添加应用快捷键 |
-| --- | --- |
-| ![主界面](docs/screenshots/main-window.png) | ![添加应用快捷键](docs/screenshots/add-hotkey.png) |
+<table>
+  <tr>
+    <th width="51%" align="center">主界面</th>
+    <th width="49%" align="center">添加应用快捷键</th>
+  </tr>
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/main-window.jpg" alt="主界面" width="100%" />
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/add-hotkey.png" alt="添加应用快捷键" width="100%" />
+    </td>
+  </tr>
+</table>
 
 ## 主要功能
 
