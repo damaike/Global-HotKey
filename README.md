@@ -2,6 +2,12 @@
 
 一个轻量、优雅、零外部依赖的 Windows 全局快捷键与效率工具（单文件 `.exe`，约 124 KB），基于 `.NET Framework 4.8` + WPF + 原生 Win32 / COM API 构建。
 
+## 界面预览
+
+| 主界面 | 添加应用快捷键 |
+| --- | --- |
+| ![主界面](docs/screenshots/main-window.png) | ![添加应用快捷键](docs/screenshots/add-hotkey.png) |
+
 ## 主要功能
 
 ### 1. 全局快捷键启动 / 切换应用与文件
