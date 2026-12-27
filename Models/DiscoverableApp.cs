@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using System.Windows.Media;
 
-namespace GlobalHotkey.Models
+namespace KeyVoke.Models
 {
     public class DiscoverableApp
     {

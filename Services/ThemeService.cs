@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using Microsoft.Win32;
-using GlobalHotkey.Native;
+using KeyVoke.Native;
 
-namespace GlobalHotkey.Services
+namespace KeyVoke.Services
 {
     public static class ThemeService
     {

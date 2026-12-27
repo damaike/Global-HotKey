@@ -2,7 +2,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Text;
 
-namespace GlobalHotkey.Native
+namespace KeyVoke.Native
 {
     public static class Win32
     {
@@ -422,6 +422,31 @@ namespace GlobalHotkey.Native
             finally
             {
                 if (store != null) Marshal.ReleaseComObject(store);
+            }
+        }
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode)]
+        private static extern int GetCurrentPackageFullName(ref uint packageFullNameLength, StringBuilder packageFullName);
+
+        private static bool? _isPackagedApp;
+
+        public static bool IsPackagedApp
+        {
+            get
+            {
+                if (_isPackagedApp.HasValue) return _isPackagedApp.Value;
+                try
+                {
+                    uint length = 0;
+                    int result = GetCurrentPackageFullName(ref length, null);
+                    // APPMODEL_ERROR_NO_PACKAGE (15700) means running as unpackaged desktop exe
+                    _isPackagedApp = (result != 15700);
+                }
+                catch
+                {
+                    _isPackagedApp = false;
+                }
+                return _isPackagedApp.Value;
             }
         }
 

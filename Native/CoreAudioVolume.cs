@@ -1,7 +1,7 @@
 using System;
 using System.Runtime.InteropServices;
 
-namespace GlobalHotkey.Native
+namespace KeyVoke.Native
 {
     public struct VolumeResult
     {

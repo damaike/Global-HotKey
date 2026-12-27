@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Text;
 
-namespace GlobalHotkey.Services
+namespace KeyVoke.Services
 {
     public static class PinyinMatcher
     {

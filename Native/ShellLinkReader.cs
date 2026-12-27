@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;
 
-namespace GlobalHotkey.Native
+namespace KeyVoke.Native
 {
     public class ShellLinkInfo
     {

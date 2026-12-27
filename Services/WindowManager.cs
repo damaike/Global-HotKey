@@ -1,9 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using GlobalHotkey.Native;
+using KeyVoke.Native;
 
-namespace GlobalHotkey.Services
+namespace KeyVoke.Services
 {
     public static class WindowManager
     {

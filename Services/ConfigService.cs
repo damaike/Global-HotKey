@@ -3,9 +3,10 @@ using System.Collections.Generic;
 using System.IO;
 using System.Runtime.Serialization.Json;
 using System.Text;
-using GlobalHotkey.Models;
+using KeyVoke.Models;
+using KeyVoke.Native;
 
-namespace GlobalHotkey.Services
+namespace KeyVoke.Services
 {
     public class YamlImportSummary
     {
@@ -26,6 +27,11 @@ namespace GlobalHotkey.Services
         {
             get
             {
+                if (Win32.IsPackagedApp)
+                {
+                    string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                    return Path.Combine(Path.Combine(localAppData, "KeyVoke"), "config.json");
+                }
                 string dir = AppDomain.CurrentDomain.BaseDirectory;
                 return Path.Combine(dir, "config.json");
             }
@@ -85,6 +91,11 @@ namespace GlobalHotkey.Services
             string tmp = path + ".tmp";
             try
             {
+                string dir = Path.GetDirectoryName(path);
+                if (!string.IsNullOrEmpty(dir) && !Directory.Exists(dir))
+                {
+                    Directory.CreateDirectory(dir);
+                }
                 config.EnsureBuiltInDefaults();
                 var serializer = new DataContractJsonSerializer(typeof(AppConfig));
                 string rawJson;
@@ -201,7 +212,7 @@ namespace GlobalHotkey.Services
             config.EnsureBuiltInDefaults();
 
             var sb = new StringBuilder();
-            sb.AppendLine("# Global Hotkey 配置文件");
+            sb.AppendLine("# 热键宝 (KeyVoke) 配置文件");
             sb.AppendLine("show_volume_osd: " + (config.ShowVolumeOsd ? "true" : "false"));
             sb.AppendLine("start_minimized_to_tray: " + (config.StartMinimizedToTray ? "true" : "false"));
             sb.AppendLine("start_with_windows: " + (startWithWindows ? "true" : "false"));

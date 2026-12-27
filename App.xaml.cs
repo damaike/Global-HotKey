@@ -1,17 +1,17 @@
 using System;
 using System.Threading;
 using System.Windows;
-using GlobalHotkey.Models;
-using GlobalHotkey.Native;
-using GlobalHotkey.Services;
-using GlobalHotkey.UI;
+using KeyVoke.Models;
+using KeyVoke.Native;
+using KeyVoke.Services;
+using KeyVoke.UI;
 
-namespace GlobalHotkey
+namespace KeyVoke
 {
     public partial class App : Application
     {
-        private const string MutexName = "Local\\GlobalHotkey_SingleInstance_7E2B8D3C";
-        private const string WakeupEventName = "Local\\GlobalHotkey_Wakeup_7E2B8D3C";
+        private const string MutexName = "Local\\KeyVoke_SingleInstance_7E2B8D3C";
+        private const string WakeupEventName = "Local\\KeyVoke_Wakeup_7E2B8D3C";
 
         private Mutex _instanceMutex;
         private EventWaitHandle _wakeupEvent;

@@ -3,7 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
 
-namespace GlobalHotkey.Services
+namespace KeyVoke.Services
 {
     public class TrayService : IDisposable
     {
@@ -51,7 +51,7 @@ namespace GlobalHotkey.Services
             _notifyIcon = new NotifyIcon
             {
                 Icon = _activeIcon,
-                Text = "Global Hotkey",
+                Text = "热键宝 KeyVoke",
                 Visible = true,
                 ContextMenuStrip = menu
             };
@@ -71,7 +71,7 @@ namespace GlobalHotkey.Services
             _pauseItem.Checked = isPaused;
             _autoStartItem.Checked = isAutoStart;
             _notifyIcon.Icon = isPaused ? _pausedIcon : _activeIcon;
-            _notifyIcon.Text = isPaused ? "Global Hotkey (已暂停)" : "Global Hotkey";
+            _notifyIcon.Text = isPaused ? "热键宝 KeyVoke (已暂停)" : "热键宝 KeyVoke";
         }
 
         public void ShowBalloon(string title, string message)
@@ -130,7 +130,7 @@ namespace GlobalHotkey.Services
                 }
                 finally
                 {
-                    GlobalHotkey.Native.Win32.DestroyIcon(hIcon);
+                    KeyVoke.Native.Win32.DestroyIcon(hIcon);
                 }
             }
         }

@@ -1,4 +1,4 @@
-# Global Hotkey
+# 热键宝 (KeyVoke)
 
 一个轻量、优雅、零外部依赖的 Windows 全局快捷键与效率工具（单文件 `.exe`，约 140 KB），基于 `.NET Framework 4.8` + WPF + 原生 Win32 / COM API 构建。
 
@@ -47,7 +47,7 @@
 
 ## 默认快捷键配置
 
-仓库内置了跨机便携的默认配置文件：[配置/global-hotkey-config.yaml](配置/global-hotkey-config.yaml)。在新电脑运行程序后，点击主界面底部的 **「导入 YAML」** 选择该文件，即可一键恢复全部快捷键并自动匹配本机对应的应用与 PWA。
+仓库内置了跨机便携的默认配置文件：[配置/keyvoke-config.yaml](配置/keyvoke-config.yaml)。在新电脑运行程序后，点击主界面底部的 **「导入 YAML」** 选择该文件，即可一键恢复全部快捷键并自动匹配本机对应的应用与 PWA。
 
 ### 预设自定义应用快捷键
 | 快捷键 | 应用 | 类型 |
@@ -66,9 +66,9 @@
 ## 下载与编译
 
 ### 直接下载
-请前往 [GitHub Releases](https://github.com/damaike/Global-HotKey/releases/latest) 下载最新版本的单文件程序 `GlobalHotkey.exe`，下载后直接运行即可。
+请前往 [GitHub Releases](https://github.com/damaike/Global-HotKey/releases/latest) 下载最新版本的单文件程序 `KeyVoke.exe`，下载后直接运行即可。
 
-如需一键导入预设快捷键，可同时下载 Release 附件中的 `global-hotkey-config.yaml`（或使用仓库中的 [配置/global-hotkey-config.yaml](配置/global-hotkey-config.yaml)），在主界面底部点击 **「导入 YAML」** 选择该文件。
+如需一键导入预设快捷键，可同时下载 Release 附件中的 `keyvoke-config.yaml`（或使用仓库中的 [配置/keyvoke-config.yaml](配置/keyvoke-config.yaml)），在主界面底部点击 **「导入 YAML」** 选择该文件。
 
 ### 自行编译
 无需安装 Visual Studio 或额外 SDK，Windows 10/11 自带的 .NET Framework 4.x `MSBuild.exe` 即可直接编译：
@@ -77,7 +77,7 @@
 .\build.ps1
 ```
 
-编译产物位于 `bin\Release\GlobalHotkey.exe`（并同步复制一份至本地 `release\GlobalHotkey.exe`，不纳入 Git 版本控制），直接双击运行即可。
+编译产物位于 `bin\Release\KeyVoke.exe`（并同步复制一份至本地 `release\KeyVoke.exe`，不纳入 Git 版本控制），直接双击运行即可。
 
 ### 可选启动参数
 - `--show`：强制打开主设置界面

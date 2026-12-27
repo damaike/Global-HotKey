@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.Serialization;
 using System.Windows.Input;
 
-namespace GlobalHotkey.Models
+namespace KeyVoke.Models
 {
     [DataContract]
     public class HotkeyBinding

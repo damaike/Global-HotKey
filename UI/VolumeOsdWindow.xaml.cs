@@ -3,9 +3,9 @@ using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
-using GlobalHotkey.Native;
+using KeyVoke.Native;
 
-namespace GlobalHotkey.UI
+namespace KeyVoke.UI
 {
     public partial class VolumeOsdWindow : Window
     {

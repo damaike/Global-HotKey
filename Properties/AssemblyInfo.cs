@@ -1,11 +1,11 @@
 using System.Reflection;
 using System.Runtime.InteropServices;
 
-[assembly: AssemblyTitle("Global Hotkey")]
-[assembly: AssemblyDescription("Windows 全局快捷键与效率工具")]
+[assembly: AssemblyTitle("热键宝 KeyVoke")]
+[assembly: AssemblyDescription("热键宝 (KeyVoke) - Windows 全局快捷键与效率工具")]
 [assembly: AssemblyConfiguration("")]
 [assembly: AssemblyCompany("damaike")]
-[assembly: AssemblyProduct("Global Hotkey")]
+[assembly: AssemblyProduct("热键宝 KeyVoke")]
 [assembly: AssemblyCopyright("Copyright © 2026 damaike")]
 [assembly: AssemblyTrademark("")]
 [assembly: AssemblyCulture("")]

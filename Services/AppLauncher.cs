@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
-using GlobalHotkey.Models;
-using GlobalHotkey.Native;
+using KeyVoke.Models;
+using KeyVoke.Native;
 
-namespace GlobalHotkey.Services
+namespace KeyVoke.Services
 {
     public static class AppLauncher
     {

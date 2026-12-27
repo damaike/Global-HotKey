@@ -1,7 +1,7 @@
-<Window x:Class="GlobalHotkey.UI.MainWindow"
+<Window x:Class="KeyVoke.UI.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Global Hotkey"
+        Title="热键宝 KeyVoke"
         Width="780"
         Height="640"
         MinWidth="720"
@@ -30,10 +30,23 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0" VerticalAlignment="Center">
-                    <TextBlock Text="Global Hotkey"
-                               FontSize="19"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextPrimaryBrush}" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="热键宝"
+                                   FontSize="19"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
+                                   VerticalAlignment="Center" />
+                        <Border Background="{DynamicResource AccentSoftBrush}"
+                                CornerRadius="6"
+                                Padding="7,1.5"
+                                Margin="8,1,0,0"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="KeyVoke"
+                                       FontSize="11.5"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource AccentTextBrush}" />
+                        </Border>
+                    </StackPanel>
                     <TextBlock Text="全局快捷键 · 应用速启 · 窗口与音量控制"
                                FontSize="12"
                                Foreground="{DynamicResource TextSecondaryBrush}"

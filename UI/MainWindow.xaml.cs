@@ -8,10 +8,10 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using GlobalHotkey.Models;
-using GlobalHotkey.Services;
+using KeyVoke.Models;
+using KeyVoke.Services;
 
-namespace GlobalHotkey.UI
+namespace KeyVoke.UI
 {
     public partial class MainWindow : Window
     {
@@ -578,7 +578,7 @@ namespace GlobalHotkey.UI
             {
                 Title = "导出配置为 YAML",
                 Filter = "YAML 配置文件 (*.yaml;*.yml)|*.yaml;*.yml|所有文件 (*.*)|*.*",
-                FileName = "global-hotkey-config.yaml",
+                FileName = "keyvoke-config.yaml",
                 DefaultExt = ".yaml"
             };
 

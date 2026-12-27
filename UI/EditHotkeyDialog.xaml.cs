@@ -6,10 +6,10 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using Microsoft.Win32;
-using GlobalHotkey.Models;
-using GlobalHotkey.Services;
+using KeyVoke.Models;
+using KeyVoke.Services;
 
-namespace GlobalHotkey.UI
+namespace KeyVoke.UI
 {
     public partial class EditHotkeyDialog : Window
     {

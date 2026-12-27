@@ -1,11 +1,11 @@
 using System;
 using System.Windows;
 using System.Windows.Input;
-using GlobalHotkey.Models;
-using GlobalHotkey.Native;
-using GlobalHotkey.Services;
+using KeyVoke.Models;
+using KeyVoke.Native;
+using KeyVoke.Services;
 
-namespace GlobalHotkey.UI
+namespace KeyVoke.UI
 {
     public partial class RecordHotkeyDialog : Window
     {

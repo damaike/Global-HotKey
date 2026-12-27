@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
 
-namespace GlobalHotkey.Models
+namespace KeyVoke.Models
 {
     public static class BuiltInActionIds
     {

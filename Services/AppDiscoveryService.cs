@@ -11,10 +11,10 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Xml;
 using Microsoft.Win32;
-using GlobalHotkey.Models;
-using GlobalHotkey.Native;
+using KeyVoke.Models;
+using KeyVoke.Native;
 
-namespace GlobalHotkey.Services
+namespace KeyVoke.Services
 {
     public static class AppDiscoveryService
     {

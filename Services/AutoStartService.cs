@@ -1,16 +1,25 @@
 using System;
 using System.Reflection;
+using System.Threading;
+using KeyVoke.Native;
 using Microsoft.Win32;
 
-namespace GlobalHotkey.Services
+namespace KeyVoke.Services
 {
     public static class AutoStartService
     {
         private const string RunKeyPath = @"Software\Microsoft\Windows\CurrentVersion\Run";
-        private const string ValueName = "GlobalHotkey";
+        private const string ValueName = "KeyVoke";
+        private const string LegacyValueName = "GlobalHotkey";
+        private const string PackagedStartupTaskId = "KeyVokeStartup";
 
         public static bool IsEnabled()
         {
+            if (Win32.IsPackagedApp)
+            {
+                return IsPackagedStartupEnabled();
+            }
+
             string registered = GetRegisteredExePath();
             if (string.IsNullOrEmpty(registered)) return false;
             string current = Assembly.GetExecutingAssembly().Location;
@@ -19,6 +28,8 @@ namespace GlobalHotkey.Services
 
         public static void SyncIfMoved()
         {
+            if (Win32.IsPackagedApp) return;
+
             string registered = GetRegisteredExePath();
             if (string.IsNullOrEmpty(registered)) return;
             string current = Assembly.GetExecutingAssembly().Location;
@@ -56,6 +67,12 @@ namespace GlobalHotkey.Services
 
         public static void SetEnabled(bool enabled)
         {
+            if (Win32.IsPackagedApp)
+            {
+                SetPackagedStartupEnabled(enabled);
+                return;
+            }
+
             try
             {
                 using (RegistryKey key = Registry.CurrentUser.OpenSubKey(RunKeyPath, true))
@@ -65,6 +82,10 @@ namespace GlobalHotkey.Services
                     {
                         string exePath = Assembly.GetExecutingAssembly().Location;
                         key.SetValue(ValueName, "\"" + exePath + "\"");
+                        if (key.GetValue(LegacyValueName) != null)
+                        {
+                            key.DeleteValue(LegacyValueName, false);
+                        }
                     }
                     else
                     {
@@ -72,12 +93,108 @@ namespace GlobalHotkey.Services
                         {
                             key.DeleteValue(ValueName, false);
                         }
+                        if (key.GetValue(LegacyValueName) != null)
+                        {
+                            key.DeleteValue(LegacyValueName, false);
+                        }
                     }
                 }
             }
             catch
             {
             }
+        }
+
+        private static object GetPackagedStartupTask()
+        {
+            try
+            {
+                Type startupTaskType = Type.GetType("Windows.ApplicationModel.StartupTask, Windows.ApplicationModel, ContentType=WindowsRuntime", false);
+                if (startupTaskType == null) return null;
+                MethodInfo getAsync = startupTaskType.GetMethod("GetAsync", new Type[] { typeof(string) });
+                if (getAsync == null) return null;
+                object asyncOp = getAsync.Invoke(null, new object[] { PackagedStartupTaskId });
+                return AwaitWinRtAsyncOperation(asyncOp);
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        private static bool IsPackagedStartupEnabled()
+        {
+            try
+            {
+                object task = GetPackagedStartupTask();
+                if (task == null) return false;
+                PropertyInfo stateProp = task.GetType().GetProperty("State");
+                if (stateProp == null) return false;
+                object stateObj = stateProp.GetValue(task, null);
+                string state = stateObj != null ? stateObj.ToString() : string.Empty;
+                return string.Equals(state, "Enabled", StringComparison.OrdinalIgnoreCase) ||
+                       string.Equals(state, "EnabledByPolicy", StringComparison.OrdinalIgnoreCase);
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void SetPackagedStartupEnabled(bool enabled)
+        {
+            try
+            {
+                object task = GetPackagedStartupTask();
+                if (task == null) return;
+                if (enabled)
+                {
+                    MethodInfo reqEnable = task.GetType().GetMethod("RequestEnableAsync", Type.EmptyTypes);
+                    if (reqEnable != null)
+                    {
+                        object asyncOp = reqEnable.Invoke(task, null);
+                        AwaitWinRtAsyncOperation(asyncOp);
+                    }
+                }
+                else
+                {
+                    MethodInfo disable = task.GetType().GetMethod("Disable", Type.EmptyTypes);
+                    if (disable != null)
+                    {
+                        disable.Invoke(task, null);
+                    }
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        private static object AwaitWinRtAsyncOperation(object asyncOp)
+        {
+            if (asyncOp == null) return null;
+            Type opType = asyncOp.GetType();
+            PropertyInfo statusProp = opType.GetProperty("Status");
+            MethodInfo getResults = opType.GetMethod("GetResults", Type.EmptyTypes);
+            if (statusProp == null || getResults == null) return null;
+
+            int waitedMs = 0;
+            while (waitedMs < 3000)
+            {
+                object statusObj = statusProp.GetValue(asyncOp, null);
+                string status = statusObj != null ? statusObj.ToString() : string.Empty;
+                if (!string.Equals(status, "Started", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (string.Equals(status, "Completed", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return getResults.Invoke(asyncOp, null);
+                    }
+                    return null;
+                }
+                Thread.Sleep(15);
+                waitedMs += 15;
+            }
+            return null;
         }
     }
 }

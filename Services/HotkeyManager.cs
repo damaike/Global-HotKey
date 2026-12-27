@@ -4,10 +4,10 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
 using System.Windows.Interop;
-using GlobalHotkey.Models;
-using GlobalHotkey.Native;
+using KeyVoke.Models;
+using KeyVoke.Native;
 
-namespace GlobalHotkey.Services
+namespace KeyVoke.Services
 {
     public class HotkeyTriggeredEventArgs : EventArgs
     {
@@ -57,7 +57,7 @@ namespace GlobalHotkey.Services
         {
             _hookCallback = LowLevelKeyboardCallback;
 
-            var parameters = new HwndSourceParameters("GlobalHotkey_MessageSink")
+            var parameters = new HwndSourceParameters("KeyVoke_MessageSink")
             {
                 Width = 0,
                 Height = 0,
