@@ -6,8 +6,8 @@ namespace GlobalHotkey.Models
 {
     public static class BuiltInActionIds
     {
-        public const string WindowThreeQuarters = "WindowThreeQuarters";
         public const string WindowTwoThirds = "WindowTwoThirds";
+        public const string WindowThreeQuarters = "WindowThreeQuarters";
         public const string VolumeDown = "VolumeDown";
         public const string VolumeUp = "VolumeUp";
     }
@@ -198,9 +198,9 @@ namespace GlobalHotkey.Models
 
         public static HotkeyBinding GetDefaultBuiltInHotkey(string actionId)
         {
-            if (actionId == BuiltInActionIds.WindowThreeQuarters)
-                return new HotkeyBinding(HotkeyBinding.MOD_WIN, 0x78); // Win + F9
             if (actionId == BuiltInActionIds.WindowTwoThirds)
+                return new HotkeyBinding(HotkeyBinding.MOD_WIN, 0x78); // Win + F9
+            if (actionId == BuiltInActionIds.WindowThreeQuarters)
                 return new HotkeyBinding(HotkeyBinding.MOD_WIN, 0x79); // Win + F10
             if (actionId == BuiltInActionIds.VolumeDown)
                 return new HotkeyBinding(HotkeyBinding.MOD_WIN, 0x7A); // Win + F11
@@ -211,8 +211,8 @@ namespace GlobalHotkey.Models
 
         public static string GetBuiltInTitle(string actionId)
         {
-            if (actionId == BuiltInActionIds.WindowThreeQuarters) return "窗口居中 · 3/4 宽";
             if (actionId == BuiltInActionIds.WindowTwoThirds) return "窗口居中 · 2/3 宽";
+            if (actionId == BuiltInActionIds.WindowThreeQuarters) return "窗口居中 · 3/4 宽";
             if (actionId == BuiltInActionIds.VolumeDown) return "减小音量 4%";
             if (actionId == BuiltInActionIds.VolumeUp) return "增大音量 4%";
             return actionId;
@@ -220,8 +220,8 @@ namespace GlobalHotkey.Models
 
         public static string GetBuiltInDescription(string actionId)
         {
-            if (actionId == BuiltInActionIds.WindowThreeQuarters) return "垂直撑满工作区，居中并设为 3/4 宽；再次按下恢复原大小与位置";
             if (actionId == BuiltInActionIds.WindowTwoThirds) return "垂直撑满工作区，居中并设为 2/3 宽；再次按下恢复原大小与位置";
+            if (actionId == BuiltInActionIds.WindowThreeQuarters) return "垂直撑满工作区，居中并设为 3/4 宽；再次按下恢复原大小与位置";
             if (actionId == BuiltInActionIds.VolumeDown) return "系统主音量数值精确降低 4%";
             if (actionId == BuiltInActionIds.VolumeUp) return "系统主音量数值精确提高 4%（静音时自动取消静音）";
             return "";
@@ -241,12 +241,13 @@ namespace GlobalHotkey.Models
 
             string[] ids = new string[]
             {
-                BuiltInActionIds.WindowThreeQuarters,
                 BuiltInActionIds.WindowTwoThirds,
+                BuiltInActionIds.WindowThreeQuarters,
                 BuiltInActionIds.VolumeDown,
                 BuiltInActionIds.VolumeUp
             };
 
+            var ordered = new List<BuiltInActionConfig>();
             foreach (string id in ids)
             {
                 BuiltInActionConfig existing = null;
@@ -260,18 +261,29 @@ namespace GlobalHotkey.Models
                 }
                 if (existing == null)
                 {
-                    BuiltInActions.Add(new BuiltInActionConfig
+                    existing = new BuiltInActionConfig
                     {
                         ActionId = id,
                         Enabled = true,
                         Hotkey = GetDefaultBuiltInHotkey(id)
-                    });
+                    };
                 }
                 else if (existing.Hotkey == null)
                 {
                     existing.Hotkey = GetDefaultBuiltInHotkey(id);
                 }
+                ordered.Add(existing);
             }
+
+            for (int i = 0; i < BuiltInActions.Count; i++)
+            {
+                BuiltInActionConfig act = BuiltInActions[i];
+                if (act != null && !ordered.Contains(act))
+                {
+                    ordered.Add(act);
+                }
+            }
+            BuiltInActions = ordered;
 
             // Auto-migrate previously saved Edge/Chrome AppX PWA or third-party MSIX entries from Uwp
             for (int i = 0; i < CustomHotkeys.Count; i++)

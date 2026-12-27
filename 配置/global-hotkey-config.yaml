@@ -4,12 +4,12 @@ start_minimized_to_tray: true
 start_with_windows: true
 
 built_in_actions:
-  - action_id: WindowThreeQuarters
-    title: 窗口居中 · 3/4 宽
-    enabled: true
-    hotkey: Win + F9
   - action_id: WindowTwoThirds
     title: 窗口居中 · 2/3 宽
+    enabled: true
+    hotkey: Win + F9
+  - action_id: WindowThreeQuarters
+    title: 窗口居中 · 3/4 宽
     enabled: true
     hotkey: Win + F10
   - action_id: VolumeDown
