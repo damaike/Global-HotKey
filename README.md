@@ -11,10 +11,10 @@
   </tr>
   <tr>
     <td align="center" valign="top">
-      <img src="docs/screenshots/main-window.jpg" alt="主界面" width="100%" />
+      <img src="docs/screenshots/main-window-zh.png" alt="主界面" width="100%" />
     </td>
     <td align="center" valign="top">
-      <img src="docs/screenshots/add-hotkey.png" alt="添加应用快捷键" width="100%" />
+      <img src="docs/screenshots/add-hotkey-zh.png" alt="添加应用快捷键" width="100%" />
     </td>
   </tr>
 </table>
@@ -40,10 +40,11 @@
 - 优先使用 `RegisterHotKey`，若个别热键（如 `Win+F11`）被系统或其他软件占用，自动回退至轻量 `WH_KEYBOARD_LL` 钩子确保可用。
 - 内置无焦点穿透的极简底部音量浮层提示（可在底部开关控制）。
 
-### 3. 界面、托盘与配置
+### 3. 界面、多语言、托盘与配置
+- **自动跟随系统语言**：简体中文系统显示 **热键宝** 中文界面，其他语言系统自动切换为 **KeyVoke** 英文界面（也可通过 `--lang=zh` / `--lang=en` 启动参数手动指定）。
 - **自动跟随系统深浅色主题**：实时响应 Windows 浅色/深色模式，支持 Win11 圆角与深色标题栏。
-- **系统托盘常驻**：默认启动打开主界面，可在底部开启「启动直接到托盘」与「开机自启动」；关闭主窗口自动隐藏到托盘，单实例防多开。
-- **绿色便携配置 & YAML 导入/导出**：配置保存在同目录 `config.json`，支持一键导出精简跨机便携的 `.yaml` 配置（应用项仅导出显示名、类型、状态与快捷键，不绑定本机路径），并支持在另一台电脑一键导入 YAML、自动按名称扫描并重新关联本机应用与 PWA。
+- **系统托盘常驻**：默认启动打开主界面，可在底部开启「启动直接到托盘」与「开机自启动」（便携版使用注册表 `Run`，Microsoft Store MSIX 版自动切换为 `StartupTask`）；关闭主窗口自动隐藏到托盘，单实例防多开。
+- **绿色便携配置 & YAML 导入/导出**：便携版配置保存在同目录 `config.json`（MSIX 打包版自动保存在 `%LocalAppData%\KeyVoke\config.json`）；支持一键导出精简跨机便携的 `.yaml` 配置（应用项仅导出显示名、类型、状态与快捷键，不绑定本机路径），并支持在另一台电脑一键导入 YAML、自动按名称扫描并重新关联本机应用与 PWA。
 
 ## 默认快捷键配置
 
@@ -82,3 +83,7 @@
 ### 可选启动参数
 - `--show`：强制打开主设置界面
 - `--tray`：本次启动直接最小化驻留系统托盘
+- `--lang=zh` / `--lang=en`：强制使用中文（热键宝）或英文（KeyVoke）界面
+
+### Microsoft Store MSIX 打包
+仓库已内置完整的 MSIX 打包配置（[msix/AppxManifest.xml](msix/AppxManifest.xml)、多语言资源与 [build-msix.ps1](build-msix.ps1)）以及隐私政策（[PRIVACY.md](PRIVACY.md)），同时配置了 GitHub Actions 自动构建工作流（[.github/workflows/build-msix.yml](.github/workflows/build-msix.yml)）。

@@ -89,6 +89,7 @@ namespace KeyVoke.UI
             Title = AppBranding.DisplayName;
             AppTitleText.Text = AppBranding.DisplayName;
             AppSubtitleBadge.Visibility = AppBranding.IsSimplifiedChinese ? Visibility.Visible : Visibility.Collapsed;
+            ApplyLocalization();
 
             SourceInitialized += delegate { ThemeService.ApplyWindowChromeAttributes(this); };
             Loaded += delegate { RefreshView(); };
@@ -163,7 +164,7 @@ namespace KeyVoke.UI
             }
 
             CustomHotkeysList.ItemsSource = customRows;
-            CustomCountText.Text = customRows.Count + " 项";
+            CustomCountText.Text = AppBranding.IsSimplifiedChinese ? (customRows.Count + " 项") : (customRows.Count + (customRows.Count == 1 ? " item" : " items"));
             CustomSortBar.Visibility = customRows.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
             UpdateSortButtons(cfg);
             EmptyCustomCard.Visibility = customRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
@@ -222,14 +223,14 @@ namespace KeyVoke.UI
                 pill.Background = (Brush)FindResource("WarningSoftBrush");
                 dot.Fill = (Brush)FindResource("WarningBrush");
                 label.Foreground = (Brush)FindResource("WarningBrush");
-                label.Text = "已暂停（点击恢复）";
+                label.Text = AppBranding.T("已暂停（点击恢复）", "Paused (click to resume)");
             }
             else
             {
                 pill.Background = (Brush)FindResource("SuccessSoftBrush");
                 dot.Fill = (Brush)FindResource("SuccessBrush");
                 label.Foreground = (Brush)FindResource("SuccessBrush");
-                label.Text = "热键运行中";
+                label.Text = AppBranding.T("热键运行中", "Hotkeys Active");
             }
         }
 
@@ -319,14 +320,33 @@ namespace KeyVoke.UI
             return list;
         }
 
+        private void ApplyLocalization()
+        {
+            AppTaglineText.Text = AppBranding.T("全局快捷键 · 应用速启 · 窗口与音量控制", "Global Hotkeys · Instant App Switcher · Window & Volume Control");
+            AddCustomBtn.Content = AppBranding.T("＋ 添加快捷键", "+ Add Hotkey");
+            CustomSectionTitle.Text = AppBranding.T("应用与文件快捷键", "App & File Hotkeys");
+            SortLabelText.Text = AppBranding.T("排序：", "Sort:");
+            EmptyTitleText.Text = AppBranding.T("还没有自定义应用快捷键", "No custom app hotkeys yet");
+            EmptyDescText.Text = AppBranding.T("支持开始菜单程序、Edge / Chrome PWA 以及任意本地文件，已打开时自动切换到对应窗口", "Supports Start Menu apps, Edge / Chrome PWAs, and local files — switches to existing windows automatically");
+            EmptyAddBtn.Content = AppBranding.T("＋ 添加第一个快捷键", "+ Add First Hotkey");
+            BuiltInSectionTitle.Text = AppBranding.T("内置窗口与音量快捷键", "Built-in Window & Volume Hotkeys");
+            BuiltInHintText.Text = AppBranding.T("点击快捷键胶囊可自定义修改", "Click any hotkey pill to customize");
+            AutoStartToggle.Content = AppBranding.T("开机自启动", "Auto-start");
+            StartMinimizedToggle.Content = AppBranding.T("启动直接到托盘", "Start to tray");
+            VolumeOsdToggle.Content = AppBranding.T("音量浮层提示", "Volume OSD");
+            ImportYamlBtn.Content = AppBranding.T("导入 YAML", "Import");
+            ExportYamlBtn.Content = AppBranding.T("导出 YAML", "Export");
+            OpenConfigFolderBtn.Content = AppBranding.T("配置目录", "Config Dir");
+        }
+
         private void UpdateSortButtons(AppConfig cfg)
         {
             string sortBy = cfg != null ? (cfg.CustomSortBy ?? CustomSortModes.Default) : CustomSortModes.Default;
             bool desc = cfg != null && cfg.CustomSortDescending;
             string arrow = desc ? " ↓" : " ↑";
 
-            ApplySortPillStyle(SortByNameBtn, "按名称", sortBy == CustomSortModes.Name, arrow);
-            ApplySortPillStyle(SortByHotkeyBtn, "按快捷键", sortBy == CustomSortModes.Hotkey, arrow);
+            ApplySortPillStyle(SortByNameBtn, AppBranding.T("按名称", "Name"), sortBy == CustomSortModes.Name, arrow);
+            ApplySortPillStyle(SortByHotkeyBtn, AppBranding.T("按快捷键", "Hotkey"), sortBy == CustomSortModes.Hotkey, arrow);
         }
 
         private void ApplySortPillStyle(Button btn, string baseLabel, bool active, string arrow)

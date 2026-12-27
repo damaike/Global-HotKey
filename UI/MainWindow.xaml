@@ -49,7 +49,8 @@
                                        Foreground="{DynamicResource AccentTextBrush}" />
                         </Border>
                     </StackPanel>
-                    <TextBlock Text="全局快捷键 · 应用速启 · 窗口与音量控制"
+                    <TextBlock x:Name="AppTaglineText"
+                               Text="全局快捷键 · 应用速启 · 窗口与音量控制"
                                FontSize="12"
                                Foreground="{DynamicResource TextSecondaryBrush}"
                                Margin="0,2,0,0" />
@@ -89,7 +90,8 @@
                         </Button.Template>
                     </Button>
 
-                    <Button Content="＋ 添加快捷键"
+                    <Button x:Name="AddCustomBtn"
+                            Content="＋ 添加快捷键"
                             Style="{StaticResource PrimaryButtonStyle}"
                             Click="AddCustomBtn_Click" />
                 </StackPanel>
@@ -105,7 +107,8 @@
                 <!-- Section 1: Custom App & File Hotkeys -->
                 <Grid Margin="0,0,0,10">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <TextBlock Text="应用与文件快捷键"
+                        <TextBlock x:Name="CustomSectionTitle"
+                                   Text="应用与文件快捷键"
                                    FontSize="13.5"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
@@ -121,7 +124,8 @@
                                 Orientation="Horizontal"
                                 HorizontalAlignment="Right"
                                 VerticalAlignment="Center">
-                        <TextBlock Text="排序："
+                        <TextBlock x:Name="SortLabelText"
+                                   Text="排序："
                                    FontSize="11.5"
                                    Foreground="{DynamicResource TextTertiaryBrush}"
                                    VerticalAlignment="Center"
@@ -186,17 +190,20 @@
                         Margin="0,0,0,22"
                         Visibility="Collapsed">
                     <StackPanel HorizontalAlignment="Center">
-                        <TextBlock Text="还没有自定义应用快捷键"
+                        <TextBlock x:Name="EmptyTitleText"
+                                   Text="还没有自定义应用快捷键"
                                    FontSize="14"
                                    FontWeight="SemiBold"
                                    Foreground="{DynamicResource TextPrimaryBrush}"
                                    HorizontalAlignment="Center" />
-                        <TextBlock Text="支持开始菜单程序、Edge / Chrome PWA 以及任意本地文件，已打开时自动切换到对应窗口"
+                        <TextBlock x:Name="EmptyDescText"
+                                   Text="支持开始菜单程序、Edge / Chrome PWA 以及任意本地文件，已打开时自动切换到对应窗口"
                                    FontSize="12"
                                    Foreground="{DynamicResource TextSecondaryBrush}"
                                    HorizontalAlignment="Center"
                                    Margin="0,5,0,14" />
-                        <Button Content="＋ 添加第一个快捷键"
+                        <Button x:Name="EmptyAddBtn"
+                                Content="＋ 添加第一个快捷键"
                                 Style="{StaticResource SubtleButtonStyle}"
                                 HorizontalAlignment="Center"
                                 Click="AddCustomBtn_Click" />
@@ -317,12 +324,14 @@
 
                 <!-- Section 2: Built-in Window & Volume Hotkeys -->
                 <Grid Margin="0,0,0,10">
-                    <TextBlock Text="内置窗口与音量快捷键"
+                    <TextBlock x:Name="BuiltInSectionTitle"
+                               Text="内置窗口与音量快捷键"
                                FontSize="13.5"
                                FontWeight="SemiBold"
                                Foreground="{DynamicResource TextSecondaryBrush}"
                                VerticalAlignment="Center" />
-                    <TextBlock Text="点击快捷键胶囊可自定义修改"
+                    <TextBlock x:Name="BuiltInHintText"
+                               Text="点击快捷键胶囊可自定义修改"
                                FontSize="11.5"
                                Foreground="{DynamicResource TextTertiaryBrush}"
                                HorizontalAlignment="Right"
@@ -475,13 +484,15 @@
                             Padding="10,4"
                             Margin="0,0,8,0"
                             Click="ImportYamlBtn_Click" />
-                    <Button Content="导出 YAML"
+                    <Button x:Name="ExportYamlBtn"
+                            Content="导出 YAML"
                             Style="{StaticResource SubtleButtonStyle}"
                             FontSize="12"
                             Padding="10,4"
                             Margin="0,0,8,0"
                             Click="ExportYamlBtn_Click" />
-                    <Button Content="配置目录"
+                    <Button x:Name="OpenConfigFolderBtn"
+                            Content="配置目录"
                             Style="{StaticResource SubtleButtonStyle}"
                             FontSize="12"
                             Padding="10,4"

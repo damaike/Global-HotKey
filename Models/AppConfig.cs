@@ -7,10 +7,26 @@ namespace KeyVoke.Models
 {
     public static class AppBranding
     {
+        private static bool? _overrideSimplifiedChinese;
+
+        public static void SetLanguageOverride(string lang)
+        {
+            if (string.IsNullOrEmpty(lang)) return;
+            if (lang.StartsWith("zh", StringComparison.OrdinalIgnoreCase))
+            {
+                _overrideSimplifiedChinese = true;
+            }
+            else if (lang.StartsWith("en", StringComparison.OrdinalIgnoreCase))
+            {
+                _overrideSimplifiedChinese = false;
+            }
+        }
+
         public static bool IsSimplifiedChinese
         {
             get
             {
+                if (_overrideSimplifiedChinese.HasValue) return _overrideSimplifiedChinese.Value;
                 string name = CultureInfo.CurrentUICulture != null ? CultureInfo.CurrentUICulture.Name : string.Empty;
                 return name.StartsWith("zh-CN", StringComparison.OrdinalIgnoreCase) ||
                        name.StartsWith("zh-SG", StringComparison.OrdinalIgnoreCase) ||
@@ -21,6 +37,11 @@ namespace KeyVoke.Models
         public static string DisplayName
         {
             get { return IsSimplifiedChinese ? "热键宝" : "KeyVoke"; }
+        }
+
+        public static string T(string zh, string en)
+        {
+            return IsSimplifiedChinese ? zh : en;
         }
     }
 
@@ -43,9 +64,9 @@ namespace KeyVoke.Models
         public static string GetDisplayLabel(string kind)
         {
             if (kind == EdgePwa || kind == ChromePwa) return "PWA";
-            if (kind == Uwp) return "系统应用";
-            if (kind == File) return "文件";
-            return "应用";
+            if (kind == Uwp) return AppBranding.T("系统应用", "System");
+            if (kind == File) return AppBranding.T("文件", "File");
+            return AppBranding.T("应用", "App");
         }
 
         public static bool IsPwaAumid(string aumid)
@@ -231,19 +252,19 @@ namespace KeyVoke.Models
 
         public static string GetBuiltInTitle(string actionId)
         {
-            if (actionId == BuiltInActionIds.WindowTwoThirds) return "窗口居中 · 2/3 宽";
-            if (actionId == BuiltInActionIds.WindowThreeQuarters) return "窗口居中 · 3/4 宽";
-            if (actionId == BuiltInActionIds.VolumeDown) return "减小音量 4%";
-            if (actionId == BuiltInActionIds.VolumeUp) return "增大音量 4%";
+            if (actionId == BuiltInActionIds.WindowTwoThirds) return AppBranding.T("窗口居中 · 2/3 宽", "Center Window · 2/3 Width");
+            if (actionId == BuiltInActionIds.WindowThreeQuarters) return AppBranding.T("窗口居中 · 3/4 宽", "Center Window · 3/4 Width");
+            if (actionId == BuiltInActionIds.VolumeDown) return AppBranding.T("减小音量 4%", "Volume Down 4%");
+            if (actionId == BuiltInActionIds.VolumeUp) return AppBranding.T("增大音量 4%", "Volume Up 4%");
             return actionId;
         }
 
         public static string GetBuiltInDescription(string actionId)
         {
-            if (actionId == BuiltInActionIds.WindowTwoThirds) return "垂直撑满工作区，居中并设为 2/3 宽；再次按下恢复原大小与位置";
-            if (actionId == BuiltInActionIds.WindowThreeQuarters) return "垂直撑满工作区，居中并设为 3/4 宽；再次按下恢复原大小与位置";
-            if (actionId == BuiltInActionIds.VolumeDown) return "系统主音量数值精确降低 4%";
-            if (actionId == BuiltInActionIds.VolumeUp) return "系统主音量数值精确提高 4%（静音时自动取消静音）";
+            if (actionId == BuiltInActionIds.WindowTwoThirds) return AppBranding.T("垂直撑满工作区，居中并设为 2/3 宽；再次按下恢复原大小与位置", "Fill workspace height, center horizontally at 2/3 width; press again to restore");
+            if (actionId == BuiltInActionIds.WindowThreeQuarters) return AppBranding.T("垂直撑满工作区，居中并设为 3/4 宽；再次按下恢复原大小与位置", "Fill workspace height, center horizontally at 3/4 width; press again to restore");
+            if (actionId == BuiltInActionIds.VolumeDown) return AppBranding.T("系统主音量数值精确降低 4%", "Decrease master system volume by 4%");
+            if (actionId == BuiltInActionIds.VolumeUp) return AppBranding.T("系统主音量数值精确提高 4%（静音时自动取消静音）", "Increase master system volume by 4% (auto-unmutes if muted)");
             return "";
         }
 

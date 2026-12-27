@@ -27,19 +27,19 @@ namespace KeyVoke.Services
 
             var menu = new ContextMenuStrip();
 
-            var openItem = new ToolStripMenuItem("打开设置");
+            var openItem = new ToolStripMenuItem(AppBranding.T("打开设置", "Open Settings"));
             openItem.Font = new Font(openItem.Font, FontStyle.Bold);
             openItem.Click += delegate { Raise(OpenRequested); };
 
-            _pauseItem = new ToolStripMenuItem("暂停全局快捷键");
+            _pauseItem = new ToolStripMenuItem(AppBranding.T("暂停全局快捷键", "Pause Global Hotkeys"));
             _pauseItem.CheckOnClick = false;
             _pauseItem.Click += delegate { Raise(TogglePauseRequested); };
 
-            _autoStartItem = new ToolStripMenuItem("开机自启动");
+            _autoStartItem = new ToolStripMenuItem(AppBranding.T("开机自启动", "Start with Windows"));
             _autoStartItem.CheckOnClick = false;
             _autoStartItem.Click += delegate { Raise(ToggleAutoStartRequested); };
 
-            var exitItem = new ToolStripMenuItem("退出");
+            var exitItem = new ToolStripMenuItem(AppBranding.T("退出", "Exit"));
             exitItem.Click += delegate { Raise(ExitRequested); };
 
             menu.Items.Add(openItem);

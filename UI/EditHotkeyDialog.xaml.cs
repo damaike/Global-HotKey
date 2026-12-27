@@ -52,10 +52,31 @@ namespace KeyVoke.UI
             _conflictChecker = conflictChecker;
             _workingEntry = existing != null ? existing.Clone() : new CustomHotkeyEntry();
 
-            Title = existing != null ? "编辑快捷键" : "添加应用快捷键";
+            Title = existing != null
+                ? AppBranding.T("编辑快捷键", "Edit Hotkey")
+                : AppBranding.T("添加应用快捷键", "Add App Hotkey");
+
+            ApplyLocalization();
 
             SourceInitialized += delegate { ThemeService.ApplyWindowChromeAttributes(this); };
             Loaded += OnLoaded;
+        }
+
+        private void ApplyLocalization()
+        {
+            AppModeRadio.Content = AppBranding.T("应用 / PWA", "App / PWA");
+            FileModeRadio.Content = AppBranding.T("指定文件", "Local File");
+            RefreshAppsBtn.Content = AppBranding.T("刷新列表", "Refresh");
+            SearchPlaceholder.Text = AppBranding.T("搜索应用或 PWA（支持拼音首字母/多音字，如 TDX、CJ、ZJ）", "Search apps or PWAs...");
+            FilterAllRadio.Content = AppBranding.T("全部", "All");
+            FilterStartMenuRadio.Content = AppBranding.T("应用", "Apps");
+            FilterPwaRadio.Content = "Edge / Chrome PWA";
+            FilterUwpRadio.Content = AppBranding.T("系统应用", "System");
+            DisplayNameLabel.Text = AppBranding.T("显示名称", "Display Name");
+            HotkeyLabel.Text = AppBranding.T("快捷键（点击后按键）", "Hotkey (click & press)");
+            HotkeyDisplayText.Text = AppBranding.T("点击录制快捷键", "Click to record");
+            CancelBtn.Content = AppBranding.T("取消", "Cancel");
+            SaveBtn.Content = AppBranding.T("保存", "Save");
         }
 
         private void OnLoaded(object sender, RoutedEventArgs e)
@@ -94,7 +115,7 @@ namespace KeyVoke.UI
             _cachedAppsThemeDark = ThemeService.IsDark;
 
             AppListBox.ItemsSource = null;
-            AppListStatusText.Text = "正在扫描开始菜单与 Edge / Chrome PWA...";
+            AppListStatusText.Text = AppBranding.T("正在扫描开始菜单与 Edge / Chrome PWA...", "Scanning Start Menu apps & Edge / Chrome PWAs...");
             AppListStatusText.Visibility = Visibility.Visible;
             RefreshAppsBtn.IsEnabled = false;
 
@@ -479,7 +500,7 @@ namespace KeyVoke.UI
             }
             else
             {
-                HotkeyDisplayText.Text = "点击录制快捷键";
+                HotkeyDisplayText.Text = AppBranding.T("点击录制快捷键", "Click to record");
                 HotkeyDisplayText.Foreground = (Brush)FindResource("TextSecondaryBrush");
             }
         }

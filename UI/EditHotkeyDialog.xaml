@@ -352,7 +352,8 @@
                 </Grid.ColumnDefinitions>
 
                 <StackPanel Grid.Column="0">
-                    <TextBlock Text="显示名称"
+                    <TextBlock x:Name="DisplayNameLabel"
+                               Text="显示名称"
                                FontSize="12"
                                Foreground="{DynamicResource TextSecondaryBrush}"
                                Margin="0,0,0,5" />
@@ -363,7 +364,8 @@
                 </StackPanel>
 
                 <StackPanel Grid.Column="2">
-                    <TextBlock Text="快捷键（点击后按键）"
+                    <TextBlock x:Name="HotkeyLabel"
+                               Text="快捷键（点击后按键）"
                                FontSize="12"
                                Foreground="{DynamicResource TextSecondaryBrush}"
                                Margin="0,0,0,5" />

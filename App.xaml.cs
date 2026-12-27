@@ -56,6 +56,17 @@ namespace KeyVoke
 
             StartWakeupListener();
 
+            if (e.Args != null)
+            {
+                for (int i = 0; i < e.Args.Length; i++)
+                {
+                    if (e.Args[i] != null && e.Args[i].StartsWith("--lang=", StringComparison.OrdinalIgnoreCase))
+                    {
+                        AppBranding.SetLanguageOverride(e.Args[i].Substring(7));
+                    }
+                }
+            }
+
             ThemeService.Initialize();
             AutoStartService.SyncIfMoved();
             _config = ConfigService.Load();
