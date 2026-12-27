@@ -158,6 +158,13 @@ namespace GlobalHotkey.Models
         }
     }
 
+    public static class CustomSortModes
+    {
+        public const string Default = "";
+        public const string Name = "Name";
+        public const string Hotkey = "Hotkey";
+    }
+
     [DataContract]
     public class AppConfig
     {
@@ -173,10 +180,18 @@ namespace GlobalHotkey.Models
         [DataMember(Order = 4)]
         public bool StartMinimizedToTray { get; set; }
 
+        [DataMember(Order = 5)]
+        public string CustomSortBy { get; set; }
+
+        [DataMember(Order = 6)]
+        public bool CustomSortDescending { get; set; }
+
         public AppConfig()
         {
             ShowVolumeOsd = true;
             StartMinimizedToTray = false;
+            CustomSortBy = CustomSortModes.Default;
+            CustomSortDescending = false;
             BuiltInActions = new List<BuiltInActionConfig>();
             CustomHotkeys = new List<CustomHotkeyEntry>();
         }

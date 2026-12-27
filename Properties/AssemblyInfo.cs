@@ -14,8 +14,8 @@ using System.Runtime.InteropServices;
 [assembly: Guid("7e2b8d3c-4a91-4b6e-9f12-5c8d3e1a7f04")]
 
 // Windows PE / .NET AssemblyVersion 与 AssemblyFileVersion 每段范围为 0..65535，
-// 无法直接容纳 8 位日期 20261227；因此 FileVersion 使用 1.0.2026.1227，
-// InformationalVersion（产品版本）写入完整版本号 1.0.0.20261227。
-[assembly: AssemblyVersion("1.0.0.0")]
-[assembly: AssemblyFileVersion("1.0.2026.1227")]
-[assembly: AssemblyInformationalVersion("1.0.0.20261227")]
+// 无法直接容纳 8 位日期 20261227；因此 FileVersion 使用 1.0.1.1227，
+// InformationalVersion（产品版本）写入完整版本号 1.0.1.20261227。
+[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyFileVersion("1.0.1.1227")]
+[assembly: AssemblyInformationalVersion("1.0.1.20261227")]

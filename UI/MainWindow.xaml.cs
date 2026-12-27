@@ -141,10 +141,11 @@ namespace GlobalHotkey.UI
             UpdatePauseBadge();
 
             // Custom hotkeys
+            List<CustomHotkeyEntry> sortedCustom = GetSortedCustomEntries(cfg);
             var customRows = new List<CustomRowViewModel>();
-            for (int i = 0; i < cfg.CustomHotkeys.Count; i++)
+            for (int i = 0; i < sortedCustom.Count; i++)
             {
-                CustomHotkeyEntry entry = cfg.CustomHotkeys[i];
+                CustomHotkeyEntry entry = sortedCustom[i];
                 string err;
                 _app.Hotkeys.RegistrationErrors.TryGetValue("custom:" + entry.Id, out err);
 
@@ -159,6 +160,8 @@ namespace GlobalHotkey.UI
 
             CustomHotkeysList.ItemsSource = customRows;
             CustomCountText.Text = customRows.Count + " 项";
+            CustomSortBar.Visibility = customRows.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+            UpdateSortButtons(cfg);
             EmptyCustomCard.Visibility = customRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
             CustomListCard.Visibility = customRows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -255,6 +258,109 @@ namespace GlobalHotkey.UI
         private void PauseToggleBtn_Click(object sender, RoutedEventArgs e)
         {
             _app.TogglePause();
+            RefreshView();
+        }
+
+        private static List<CustomHotkeyEntry> GetSortedCustomEntries(AppConfig cfg)
+        {
+            var list = new List<CustomHotkeyEntry>();
+            if (cfg == null || cfg.CustomHotkeys == null) return list;
+
+            for (int i = 0; i < cfg.CustomHotkeys.Count; i++)
+            {
+                if (cfg.CustomHotkeys[i] != null)
+                {
+                    list.Add(cfg.CustomHotkeys[i]);
+                }
+            }
+
+            string sortBy = cfg.CustomSortBy ?? CustomSortModes.Default;
+            bool desc = cfg.CustomSortDescending;
+
+            if (sortBy == CustomSortModes.Name)
+            {
+                list.Sort(delegate(CustomHotkeyEntry a, CustomHotkeyEntry b)
+                {
+                    int cmp = string.Compare(a.Name ?? string.Empty, b.Name ?? string.Empty, StringComparison.CurrentCultureIgnoreCase);
+                    if (cmp == 0)
+                    {
+                        cmp = HotkeyBinding.CompareForSort(a.Hotkey, b.Hotkey);
+                    }
+                    return desc ? -cmp : cmp;
+                });
+            }
+            else if (sortBy == CustomSortModes.Hotkey)
+            {
+                list.Sort(delegate(CustomHotkeyEntry a, CustomHotkeyEntry b)
+                {
+                    bool aValid = a.Hotkey != null && a.Hotkey.IsValid;
+                    bool bValid = b.Hotkey != null && b.Hotkey.IsValid;
+                    if (!aValid && !bValid)
+                    {
+                        return string.Compare(a.Name ?? string.Empty, b.Name ?? string.Empty, StringComparison.CurrentCultureIgnoreCase);
+                    }
+                    if (!aValid) return 1;
+                    if (!bValid) return -1;
+
+                    int cmp = HotkeyBinding.CompareForSort(a.Hotkey, b.Hotkey);
+                    if (cmp == 0)
+                    {
+                        cmp = string.Compare(a.Name ?? string.Empty, b.Name ?? string.Empty, StringComparison.CurrentCultureIgnoreCase);
+                        return cmp;
+                    }
+                    return desc ? -cmp : cmp;
+                });
+            }
+
+            return list;
+        }
+
+        private void UpdateSortButtons(AppConfig cfg)
+        {
+            string sortBy = cfg != null ? (cfg.CustomSortBy ?? CustomSortModes.Default) : CustomSortModes.Default;
+            bool desc = cfg != null && cfg.CustomSortDescending;
+            string arrow = desc ? " ↓" : " ↑";
+
+            ApplySortPillStyle(SortByNameBtn, "按名称", sortBy == CustomSortModes.Name, arrow);
+            ApplySortPillStyle(SortByHotkeyBtn, "按快捷键", sortBy == CustomSortModes.Hotkey, arrow);
+        }
+
+        private void ApplySortPillStyle(Button btn, string baseLabel, bool active, string arrow)
+        {
+            if (btn == null) return;
+            btn.Content = active ? (baseLabel + arrow) : baseLabel;
+            btn.FontSize = 11.5;
+            btn.FontWeight = active ? FontWeights.SemiBold : FontWeights.Normal;
+            btn.Background = (Brush)FindResource(active ? "AccentSoftBrush" : "SubtleSurfaceBrush");
+            btn.Foreground = (Brush)FindResource(active ? "AccentTextBrush" : "TextSecondaryBrush");
+        }
+
+        private void SortByNameBtn_Click(object sender, RoutedEventArgs e)
+        {
+            ToggleCustomSort(CustomSortModes.Name);
+        }
+
+        private void SortByHotkeyBtn_Click(object sender, RoutedEventArgs e)
+        {
+            ToggleCustomSort(CustomSortModes.Hotkey);
+        }
+
+        private void ToggleCustomSort(string mode)
+        {
+            AppConfig cfg = _app.Config;
+            if (cfg == null) return;
+
+            if (cfg.CustomSortBy == mode)
+            {
+                cfg.CustomSortDescending = !cfg.CustomSortDescending;
+            }
+            else
+            {
+                cfg.CustomSortBy = mode;
+                cfg.CustomSortDescending = false;
+            }
+
+            ConfigService.Save(cfg);
             RefreshView();
         }
 

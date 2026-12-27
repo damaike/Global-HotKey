@@ -44,7 +44,7 @@ namespace GlobalHotkey.Services
             {
                 if (!IsCandidateAppWindow(hWnd)) return true;
 
-                // 1. Check AUMID (highest accuracy for Edge/Chrome PWAs and UWP apps)
+                // 1. Check AUMID / Chromium AppId (highest accuracy; sole matching rule for PWAs)
                 if (!string.IsNullOrEmpty(expectedAumid) || !string.IsNullOrEmpty(expectedAppId))
                 {
                     string winAumid = Win32.GetWindowAppUserModelId(hWnd);
@@ -65,14 +65,17 @@ namespace GlobalHotkey.Services
                     }
                 }
 
+                // PWAs match strictly by AUMID / Chromium AppId only
+                if (isPwa) return true;
+
                 uint pid;
                 Win32.GetWindowThreadProcessId(hWnd, out pid);
                 string procPath = Win32.GetProcessImagePath(pid);
                 string procFileName = !string.IsNullOrEmpty(procPath) ? Path.GetFileName(procPath) : string.Empty;
                 string title = Win32.GetWindowTitle(hWnd);
 
-                // 2. Desktop application executable path match (never match generic browser exe for PWAs)
-                if (!isPwa && !isFile && !isUwp && !string.IsNullOrEmpty(expectedExe) && !string.IsNullOrEmpty(procPath))
+                // 2. Desktop application executable path match
+                if (!isFile && !isUwp && !string.IsNullOrEmpty(expectedExe) && !string.IsNullOrEmpty(procPath))
                 {
                     if (string.Equals(procPath, expectedExe, StringComparison.OrdinalIgnoreCase))
                     {
@@ -89,34 +92,10 @@ namespace GlobalHotkey.Services
                     }
                 }
 
-                // 3. Fallback title match for PWAs, UWP apps, or open files
+                // 3. Fallback title match for UWP apps or open files
                 if (titleMatch == IntPtr.Zero && !string.IsNullOrEmpty(title))
                 {
-                    if (isPwa)
-                    {
-                        bool isBrowserProc =
-                            (entry.Kind == TargetKinds.EdgePwa && string.Equals(procFileName, "msedge.exe", StringComparison.OrdinalIgnoreCase)) ||
-                            (entry.Kind == TargetKinds.ChromePwa && string.Equals(procFileName, "chrome.exe", StringComparison.OrdinalIgnoreCase));
-
-                        string cleanPwaName = expectedName;
-                        if (cleanPwaName.EndsWith(" PWA", StringComparison.OrdinalIgnoreCase) && cleanPwaName.Length > 4)
-                        {
-                            cleanPwaName = cleanPwaName.Substring(0, cleanPwaName.Length - 4).Trim();
-                        }
-
-                        if (isBrowserProc && !string.IsNullOrEmpty(cleanPwaName) &&
-                            title.IndexOf(cleanPwaName, StringComparison.OrdinalIgnoreCase) >= 0)
-                        {
-                            string winAumid = Win32.GetWindowAppUserModelId(hWnd);
-                            // Avoid matching a different PWA with a different _crx_ id
-                            if (string.IsNullOrEmpty(winAumid) ||
-                                winAumid.IndexOf("_crx_", StringComparison.OrdinalIgnoreCase) < 0)
-                            {
-                                titleMatch = hWnd;
-                            }
-                        }
-                    }
-                    else if (isUwp || (!isPwa && !isFile && !string.IsNullOrEmpty(entry.AppUserModelId)))
+                    if (isUwp || (!isFile && !string.IsNullOrEmpty(entry.AppUserModelId)))
                     {
                         if (!string.IsNullOrEmpty(expectedName) &&
                             (string.Equals(title, expectedName, StringComparison.OrdinalIgnoreCase) ||

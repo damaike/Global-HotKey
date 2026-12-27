@@ -89,16 +89,76 @@
             <StackPanel>
                 <!-- Section 1: Custom App & File Hotkeys -->
                 <Grid Margin="0,0,0,10">
-                    <TextBlock Text="应用与文件快捷键"
-                               FontSize="13.5"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource TextSecondaryBrush}"
-                               VerticalAlignment="Center" />
-                    <TextBlock x:Name="CustomCountText"
-                               FontSize="12"
-                               Foreground="{DynamicResource TextTertiaryBrush}"
-                               HorizontalAlignment="Right"
-                               VerticalAlignment="Center" />
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <TextBlock Text="应用与文件快捷键"
+                                   FontSize="13.5"
+                                   FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center" />
+                        <TextBlock x:Name="CustomCountText"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="8,1,0,0" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="CustomSortBar"
+                                Orientation="Horizontal"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center">
+                        <TextBlock Text="排序："
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextTertiaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="0,0,4,0" />
+                        <Button x:Name="SortByNameBtn"
+                                Content="按名称"
+                                Click="SortByNameBtn_Click"
+                                Cursor="Hand"
+                                Margin="0,0,6,0"
+                                BorderThickness="0"
+                                Background="Transparent"
+                                ToolTip="按应用名称排序（再次点击切换正/倒序）">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Pill"
+                                            Background="{TemplateBinding Background}"
+                                            CornerRadius="10"
+                                            Padding="9,3">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Pill" Property="Opacity" Value="0.82" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                        <Button x:Name="SortByHotkeyBtn"
+                                Content="按快捷键"
+                                Click="SortByHotkeyBtn_Click"
+                                Cursor="Hand"
+                                BorderThickness="0"
+                                Background="Transparent"
+                                ToolTip="按快捷键排序：两键 &gt; 三键，Ctrl &gt; Alt &gt; Win，字母 &gt; 数字 &gt; 标点 &gt; 方向键 &gt; Fx &gt; 其他（再次点击切换正/倒序）">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Pill"
+                                            Background="{TemplateBinding Background}"
+                                            CornerRadius="10"
+                                            Padding="9,3">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Pill" Property="Opacity" Value="0.82" />
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                        </Button>
+                    </StackPanel>
                 </Grid>
 
                 <!-- Empty state -->

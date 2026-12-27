@@ -45,6 +45,113 @@ namespace GlobalHotkey.Models
             return Modifiers == other.Modifiers && VirtualKey == other.VirtualKey;
         }
 
+        /// <summary>
+        /// 按快捷键正序比较：
+        /// 1. 有效快捷键优先于未设置
+        /// 2. 按键总数少优先（两键 > 三键 > 四键）
+        /// 3. 修饰键优先级：Ctrl > Alt > Shift > Win（按优先级序列字典序比较）
+        /// 4. 主键类别：字母 > 数字 > 标点符号 > 方向键 > Fx > 其他功能键
+        /// 5. 同类主键按自身自然顺序升序
+        /// </summary>
+        public static int CompareForSort(HotkeyBinding a, HotkeyBinding b)
+        {
+            bool aValid = a != null && a.IsValid;
+            bool bValid = b != null && b.IsValid;
+            if (!aValid && !bValid) return 0;
+            if (!aValid) return 1;
+            if (!bValid) return -1;
+
+            int aModCount = CountModifiers(a.Modifiers);
+            int bModCount = CountModifiers(b.Modifiers);
+            if (aModCount != bModCount)
+            {
+                return aModCount.CompareTo(bModCount);
+            }
+
+            int modRankA = GetModifierOrderRank(a.Modifiers);
+            int modRankB = GetModifierOrderRank(b.Modifiers);
+            if (modRankA != modRankB)
+            {
+                return modRankA.CompareTo(modRankB);
+            }
+
+            int aCat = GetPrimaryKeyCategory(a.VirtualKey);
+            int bCat = GetPrimaryKeyCategory(b.VirtualKey);
+            if (aCat != bCat)
+            {
+                return aCat.CompareTo(bCat);
+            }
+
+            int aSub = GetPrimaryKeySubOrder(a.VirtualKey);
+            int bSub = GetPrimaryKeySubOrder(b.VirtualKey);
+            if (aSub != bSub)
+            {
+                return aSub.CompareTo(bSub);
+            }
+
+            return string.Compare(
+                GetVirtualKeyDisplayName(a.VirtualKey),
+                GetVirtualKeyDisplayName(b.VirtualKey),
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static int CountModifiers(uint modifiers)
+        {
+            int count = 0;
+            if ((modifiers & MOD_CONTROL) != 0) count++;
+            if ((modifiers & MOD_ALT) != 0) count++;
+            if ((modifiers & MOD_SHIFT) != 0) count++;
+            if ((modifiers & MOD_WIN) != 0) count++;
+            return count;
+        }
+
+        private static int GetModifierOrderRank(uint modifiers)
+        {
+            // 按优先级 Ctrl(1) < Alt(2) < Shift(3) < Win(4) 编码为 4 位 8 进制数，
+            // 在修饰键数量相同时，数值大小严格等价于修饰键优先级序列的字典序。
+            int rank = 0;
+            if ((modifiers & MOD_CONTROL) != 0) rank = (rank << 3) | 1;
+            if ((modifiers & MOD_ALT) != 0) rank = (rank << 3) | 2;
+            if ((modifiers & MOD_SHIFT) != 0) rank = (rank << 3) | 3;
+            if ((modifiers & MOD_WIN) != 0) rank = (rank << 3) | 4;
+            return rank;
+        }
+
+        private static int GetPrimaryKeyCategory(uint vk)
+        {
+            // 1: 字母 A-Z
+            if (vk >= 0x41 && vk <= 0x5A) return 1;
+
+            // 2: 数字 0-9 / Num0-Num9
+            if ((vk >= 0x30 && vk <= 0x39) || (vk >= 0x60 && vk <= 0x69)) return 2;
+
+            // 3: 标点符号（含 OEM 标点与小键盘运算符）
+            if ((vk >= 0xBA && vk <= 0xC0) ||
+                (vk >= 0xDB && vk <= 0xDF) ||
+                vk == 0xE2 ||
+                vk == 0x6A || vk == 0x6B || vk == 0x6D || vk == 0x6E || vk == 0x6F)
+            {
+                return 3;
+            }
+
+            // 4: 方向键 Left/Up/Right/Down
+            if (vk >= 0x25 && vk <= 0x28) return 4;
+
+            // 5: Fx (F1-F24)
+            if (vk >= 0x70 && vk <= 0x87) return 5;
+
+            // 6: 其他功能键
+            return 6;
+        }
+
+        private static int GetPrimaryKeySubOrder(uint vk)
+        {
+            // 数字类：主键盘 0-9 排在小键盘 Num0-Num9 前面
+            if (vk >= 0x30 && vk <= 0x39) return (int)(vk - 0x30);
+            if (vk >= 0x60 && vk <= 0x69) return 100 + (int)(vk - 0x60);
+            return (int)vk;
+        }
+
         public List<string> GetKeyTokens()
         {
             var tokens = new List<string>();
