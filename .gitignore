@@ -9,3 +9,4 @@ config.json
 *.yml
 !配置/*.yaml
 !配置/*.yml
+!.github/workflows/*.yml

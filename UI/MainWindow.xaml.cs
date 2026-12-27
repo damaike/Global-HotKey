@@ -86,6 +86,10 @@ namespace KeyVoke.UI
             InitializeComponent();
             _app = app;
 
+            Title = AppBranding.DisplayName;
+            AppTitleText.Text = AppBranding.DisplayName;
+            AppSubtitleBadge.Visibility = AppBranding.IsSimplifiedChinese ? Visibility.Visible : Visibility.Collapsed;
+
             SourceInitialized += delegate { ThemeService.ApplyWindowChromeAttributes(this); };
             Loaded += delegate { RefreshView(); };
             ThemeService.ThemeChanged += OnThemeChanged;

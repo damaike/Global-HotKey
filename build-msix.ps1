@@ -1,4 +1,4 @@
-$ErrorActionPreference = 'Stop'
+﻿$ErrorActionPreference = 'Stop'
 
 # 1. Build Release KeyVoke.exe
 & (Join-Path $PSScriptRoot 'build.ps1')
@@ -8,23 +8,26 @@ if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 & (Join-Path $PSScriptRoot 'msix\generate-store-assets.ps1')
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-# 3. Locate makeappx.exe from Windows Kits
-$makeappx = $null
-$kitsRoot = 'C:\Program Files (x86)\Windows Kits\10\bin'
-if (Test-Path $kitsRoot) {
-    $candidates = Get-ChildItem -Path $kitsRoot -Filter 'makeappx.exe' -Recurse -ErrorAction SilentlyContinue |
-        Where-Object { $_.FullName -match '\\x64\\' } |
-        Sort-Object FullName -Descending
-    if ($candidates.Count -gt 0) {
-        $makeappx = $candidates[0].FullName
+# 3. Locate makeappx.exe and makepri.exe from Windows Kits
+function Find-SdkTool([string]$exeName) {
+    $kitsRoot = 'C:\Program Files (x86)\Windows Kits\10\bin'
+    if (Test-Path $kitsRoot) {
+        $candidates = Get-ChildItem -Path $kitsRoot -Filter $exeName -Recurse -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x64\\' } |
+            Sort-Object FullName -Descending
+        if ($candidates.Count -gt 0) {
+            return $candidates[0].FullName
+        }
     }
+    $cmd = Get-Command $exeName -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    return $null
 }
-if (-not $makeappx) {
-    $cmd = Get-Command makeappx.exe -ErrorAction SilentlyContinue
-    if ($cmd) { $makeappx = $cmd.Source }
-}
-if (-not $makeappx) {
-    Write-Error "makeappx.exe not found. Install Windows 10/11 SDK or build via GitHub Actions (.github/workflows/build-msix.yml)."
+
+$makeappx = Find-SdkTool 'makeappx.exe'
+$makepri = Find-SdkTool 'makepri.exe'
+if (-not $makeappx -or -not $makepri) {
+    Write-Error "makeappx.exe / makepri.exe not found. Install Windows 10/11 SDK or build via GitHub Actions (.github/workflows/build-msix.yml)."
     exit 1
 }
 
@@ -39,11 +42,23 @@ New-Item -ItemType Directory -Force -Path (Join-Path $stageDir 'Assets') | Out-N
 
 Copy-Item (Join-Path $PSScriptRoot 'bin\Release\KeyVoke.exe') (Join-Path $stageDir 'KeyVoke.exe') -Force
 Copy-Item (Join-Path $PSScriptRoot 'msix\AppxManifest.xml') (Join-Path $stageDir 'AppxManifest.xml') -Force
+Copy-Item (Join-Path $PSScriptRoot 'msix\Strings') (Join-Path $stageDir 'Strings') -Recurse -Force
 Get-ChildItem (Join-Path $PSScriptRoot 'msix\Assets\*.png') |
     Where-Object { $_.Name -ne 'StoreAppIcon300x300.png' } |
     ForEach-Object { Copy-Item $_.FullName (Join-Path $stageDir "Assets\$($_.Name)") -Force }
 
-# 6. Pack MSIX (unsigned; Microsoft Store signs packages automatically upon submission)
+# 6. Compile multilingual resources.pri (zh-CN -> 热键宝, default/en-US -> KeyVoke)
+$priConfig = Join-Path $PSScriptRoot 'obj\priconfig.xml'
+& $makepri createconfig /cf $priConfig /dq en-US /pv 10.0.0 /o
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+& $makepri new /pr $stageDir /cf $priConfig /mn (Join-Path $stageDir 'AppxManifest.xml') /of (Join-Path $stageDir 'resources.pri') /o
+if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+# Remove raw .resw sources after compiling resources.pri
+Remove-Item -Recurse -Force (Join-Path $stageDir 'Strings')
+
+# 7. Pack MSIX (unsigned; Microsoft Store signs packages automatically upon submission)
 $releaseDir = Join-Path $PSScriptRoot 'release'
 New-Item -ItemType Directory -Force -Path $releaseDir | Out-Null
 $msixOut = Join-Path $releaseDir "KeyVoke_$version.msix"

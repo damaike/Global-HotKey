@@ -1,9 +1,29 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Runtime.Serialization;
 
 namespace KeyVoke.Models
 {
+    public static class AppBranding
+    {
+        public static bool IsSimplifiedChinese
+        {
+            get
+            {
+                string name = CultureInfo.CurrentUICulture != null ? CultureInfo.CurrentUICulture.Name : string.Empty;
+                return name.StartsWith("zh-CN", StringComparison.OrdinalIgnoreCase) ||
+                       name.StartsWith("zh-SG", StringComparison.OrdinalIgnoreCase) ||
+                       name.StartsWith("zh-Hans", StringComparison.OrdinalIgnoreCase);
+            }
+        }
+
+        public static string DisplayName
+        {
+            get { return IsSimplifiedChinese ? "热键宝" : "KeyVoke"; }
+        }
+    }
+
     public static class BuiltInActionIds
     {
         public const string WindowTwoThirds = "WindowTwoThirds";

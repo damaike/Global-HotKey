@@ -2,6 +2,7 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
+using KeyVoke.Models;
 
 namespace KeyVoke.Services
 {
@@ -51,7 +52,7 @@ namespace KeyVoke.Services
             _notifyIcon = new NotifyIcon
             {
                 Icon = _activeIcon,
-                Text = "热键宝 KeyVoke",
+                Text = AppBranding.DisplayName,
                 Visible = true,
                 ContextMenuStrip = menu
             };
@@ -71,7 +72,8 @@ namespace KeyVoke.Services
             _pauseItem.Checked = isPaused;
             _autoStartItem.Checked = isAutoStart;
             _notifyIcon.Icon = isPaused ? _pausedIcon : _activeIcon;
-            _notifyIcon.Text = isPaused ? "热键宝 KeyVoke (已暂停)" : "热键宝 KeyVoke";
+            string pausedSuffix = AppBranding.IsSimplifiedChinese ? " (已暂停)" : " (Paused)";
+            _notifyIcon.Text = isPaused ? (AppBranding.DisplayName + pausedSuffix) : AppBranding.DisplayName;
         }
 
         public void ShowBalloon(string title, string message)

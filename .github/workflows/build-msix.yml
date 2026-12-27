@@ -1,0 +1,27 @@
+name: Build MSIX Package
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-msix:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Build KeyVoke MSIX package
+        shell: pwsh
+        run: .\build-msix.ps1
+
+      - name: Upload MSIX artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeyVoke-MSIX
+          path: |
+            release/KeyVoke_*.msix
+            msix/Assets/StoreAppIcon300x300.png
+          if-no-files-found: error
