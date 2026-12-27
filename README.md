@@ -53,8 +53,10 @@
 
 ## 下载与编译
 
-### 直接使用
-仓库中已提供预编译的单文件程序：`release/GlobalHotkey.exe`，直接下载运行即可。
+### 直接下载
+请前往 [GitHub Releases](https://github.com/damaike/Global-HotKey/releases/latest) 下载最新版本的单文件程序 `GlobalHotkey.exe`，下载后直接运行即可。
+
+如需一键导入预设快捷键，可同时下载 Release 附件中的 `global-hotkey-config.yaml`（或使用仓库中的 [配置/global-hotkey-config.yaml](配置/global-hotkey-config.yaml)），在主界面底部点击 **「导入 YAML」** 选择该文件。
 
 ### 自行编译
 无需安装 Visual Studio 或额外 SDK，Windows 10/11 自带的 .NET Framework 4.x `MSBuild.exe` 即可直接编译：
@@ -63,7 +65,7 @@
 .\build.ps1
 ```
 
-编译产物位于 `bin\Release\GlobalHotkey.exe`，直接双击运行即可。
+编译产物位于 `bin\Release\GlobalHotkey.exe`（并同步复制一份至本地 `release\GlobalHotkey.exe`，不纳入 Git 版本控制），直接双击运行即可。
 
 ### 可选启动参数
 - `--show`：强制打开主设置界面
