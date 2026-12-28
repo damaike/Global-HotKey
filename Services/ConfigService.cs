@@ -312,8 +312,23 @@ namespace KeyVoke.Services
             public bool? ShowVolumeOsd;
             public bool? StartMinimizedToTray;
             public bool? StartWithWindows;
-            public List<Dictionary<string, string>> BuiltInActions = new List<Dictionary<string, string>>();
-            public List<Dictionary<string, string>> CustomHotkeys = new List<Dictionary<string, string>>();
+            public List<YamlItem> BuiltInActions = new List<YamlItem>();
+            public List<YamlItem> CustomHotkeys = new List<YamlItem>();
+        }
+
+        private sealed class YamlItem
+        {
+            public string ActionId, Name, Kind, Hotkey, Target, Enabled;
+
+            public void Set(string key, string value)
+            {
+                if (key.Equals("action_id", StringComparison.OrdinalIgnoreCase)) ActionId = value;
+                else if (key.Equals("name", StringComparison.OrdinalIgnoreCase)) Name = value;
+                else if (key.Equals("kind", StringComparison.OrdinalIgnoreCase)) Kind = value;
+                else if (key.Equals("hotkey", StringComparison.OrdinalIgnoreCase)) Hotkey = value;
+                else if (key.Equals("target", StringComparison.OrdinalIgnoreCase)) Target = value;
+                else if (key.Equals("enabled", StringComparison.OrdinalIgnoreCase)) Enabled = value;
+            }
         }
 
         private const long MaxYamlFileBytes = 2 * 1024 * 1024; // 2 MB
@@ -347,8 +362,8 @@ namespace KeyVoke.Services
             // 1. Apply built-in actions
             for (int i = 0; i < doc.BuiltInActions.Count; i++)
             {
-                Dictionary<string, string> item = doc.BuiltInActions[i];
-                string actionId = GetDictValue(item, "action_id");
+                var item = doc.BuiltInActions[i];
+                string actionId = item.ActionId;
                 if (string.IsNullOrEmpty(actionId)) continue;
 
                 BuiltInActionConfig existing = null;
@@ -363,13 +378,13 @@ namespace KeyVoke.Services
                 if (existing == null) continue;
 
                 bool enabledVal;
-                if (TryParseBool(GetDictValue(item, "enabled"), out enabledVal))
+                if (TryParseBool(item.Enabled, out enabledVal))
                 {
                     existing.Enabled = enabledVal;
                 }
 
                 HotkeyBinding parsedHk;
-                if (HotkeyBinding.TryParse(GetDictValue(item, "hotkey"), out parsedHk))
+                if (HotkeyBinding.TryParse(item.Hotkey, out parsedHk))
                 {
                     existing.Hotkey = parsedHk;
                 }
@@ -389,27 +404,24 @@ namespace KeyVoke.Services
 
             if (doc.CustomHotkeys.Count > 0 || HasSection(lines, "custom_hotkeys:"))
             {
-                var importedEntries = new List<CustomHotkeyEntry>();
+                var importedEntries = new List<CustomHotkeyEntry>(doc.CustomHotkeys.Count);
+                AppNameIndex index = null;
 
                 for (int i = 0; i < doc.CustomHotkeys.Count; i++)
                 {
-                    Dictionary<string, string> item = doc.CustomHotkeys[i];
-                    string name = GetDictValue(item, "name");
-                    string kindLabel = GetDictValue(item, "kind");
-                    string hotkeyStr = GetDictValue(item, "hotkey");
-                    string targetPath = GetDictValue(item, "target");
+                    var item = doc.CustomHotkeys[i];
+                    string name = item.Name;
+                    string kindLabel = item.Kind;
+                    string targetPath = item.Target;
 
                     if (string.IsNullOrWhiteSpace(name)) continue;
 
                     HotkeyBinding binding;
-                    if (!HotkeyBinding.TryParse(hotkeyStr, out binding))
-                    {
-                        binding = new HotkeyBinding();
-                    }
+                    HotkeyBinding.TryParse(item.Hotkey, out binding);
 
                     bool enabled = true;
                     bool parsedEnabled;
-                    if (TryParseBool(GetDictValue(item, "enabled"), out parsedEnabled))
+                    if (TryParseBool(item.Enabled, out parsedEnabled))
                     {
                         enabled = parsedEnabled;
                     }
@@ -445,7 +457,8 @@ namespace KeyVoke.Services
                         continue;
                     }
 
-                    DiscoverableApp matched = MatchAppOnCurrentPc(name, kindLabel, discoveredApps);
+                    if (index == null) index = new AppNameIndex(discoveredApps);
+                    DiscoverableApp matched = index.Find(name, kindLabel);
                     if (matched != null)
                     {
                         importedEntries.Add(new CustomHotkeyEntry
@@ -489,50 +502,53 @@ namespace KeyVoke.Services
             return summary;
         }
 
-        private static DiscoverableApp MatchAppOnCurrentPc(string name, string kindLabel, List<DiscoverableApp> apps)
+        // Build once for the whole import. Preserve discovery order for duplicate names.
+        private sealed class AppNameIndex
         {
-            if (apps == null || apps.Count == 0 || string.IsNullOrWhiteSpace(name)) return null;
-
-            bool preferPwa = string.Equals(kindLabel, "PWA", StringComparison.OrdinalIgnoreCase) ||
-                             string.Equals(kindLabel, TargetKinds.EdgePwa, StringComparison.OrdinalIgnoreCase) ||
-                             string.Equals(kindLabel, TargetKinds.ChromePwa, StringComparison.OrdinalIgnoreCase);
-
-            // 1. Exact name + matching kind
-            if (preferPwa)
+            private struct Matches
             {
-                for (int i = 0; i < apps.Count; i++)
+                public DiscoverableApp First;
+                public DiscoverableApp FirstPwa;
+            }
+
+            private readonly Dictionary<string, Matches> _exact;
+            private readonly Dictionary<string, Matches> _normalized;
+
+            public AppNameIndex(List<DiscoverableApp> apps)
+            {
+                int count = apps == null ? 0 : apps.Count;
+                _exact = new Dictionary<string, Matches>(count, StringComparer.OrdinalIgnoreCase);
+                _normalized = new Dictionary<string, Matches>(count, StringComparer.OrdinalIgnoreCase);
+                if (apps == null) return;
+                foreach (var app in apps)
                 {
-                    if ((apps[i].Kind == TargetKinds.EdgePwa || apps[i].Kind == TargetKinds.ChromePwa) &&
-                        string.Equals(apps[i].Name, name, StringComparison.OrdinalIgnoreCase))
-                    {
-                        return apps[i];
-                    }
+                    if (app == null || string.IsNullOrEmpty(app.Name)) continue;
+                    Index(_exact, app.Name, app);
+                    Index(_normalized, StripPwaSuffix(app.Name), app);
                 }
             }
 
-            // 2. Exact name (any kind)
-            for (int i = 0; i < apps.Count; i++)
+            private static void Index(Dictionary<string, Matches> index, string name, DiscoverableApp app)
             {
-                if (string.Equals(apps[i].Name, name, StringComparison.OrdinalIgnoreCase))
-                {
-                    return apps[i];
-                }
+                Matches matches;
+                index.TryGetValue(name, out matches);
+                if (matches.First == null) matches.First = app;
+                if (matches.FirstPwa == null && (app.Kind == TargetKinds.EdgePwa || app.Kind == TargetKinds.ChromePwa))
+                    matches.FirstPwa = app;
+                index[name] = matches;
             }
 
-            // 3. Normalized name match (strip trailing " PWA" on either side so "ChatGPT PWA" <-> "ChatGPT")
-            string normTarget = StripPwaSuffix(name);
-            DiscoverableApp fallback = null;
-            for (int i = 0; i < apps.Count; i++)
+            public DiscoverableApp Find(string name, string kindLabel)
             {
-                if (string.Equals(StripPwaSuffix(apps[i].Name), normTarget, StringComparison.OrdinalIgnoreCase))
-                {
-                    bool isPwa = apps[i].Kind == TargetKinds.EdgePwa || apps[i].Kind == TargetKinds.ChromePwa;
-                    if (!preferPwa || isPwa) return apps[i];
-                    if (fallback == null) fallback = apps[i];
-                }
-            }
+                Matches matches;
+                if (!_exact.TryGetValue(name, out matches) &&
+                    !_normalized.TryGetValue(StripPwaSuffix(name), out matches)) return null;
 
-            return fallback;
+                bool preferPwa = string.Equals(kindLabel, "PWA", StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(kindLabel, TargetKinds.EdgePwa, StringComparison.OrdinalIgnoreCase) ||
+                                 string.Equals(kindLabel, TargetKinds.ChromePwa, StringComparison.OrdinalIgnoreCase);
+                return preferPwa && matches.FirstPwa != null ? matches.FirstPwa : matches.First;
+            }
         }
 
         private static string StripPwaSuffix(string name)
@@ -563,7 +579,7 @@ namespace KeyVoke.Services
         {
             var doc = new ParsedYamlDoc();
             string currentSection = null;
-            Dictionary<string, string> currentItem = null;
+            YamlItem currentItem = null;
 
             for (int i = 0; i < lines.Length; i++)
             {
@@ -613,23 +629,18 @@ namespace KeyVoke.Services
 
                 if (trimmed.StartsWith("- "))
                 {
-                    currentItem = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+                    currentItem = new YamlItem();
                     if (currentSection == "built_in_actions") doc.BuiltInActions.Add(currentItem);
                     else doc.CustomHotkeys.Add(currentItem);
 
-                    string rest = trimmed.Substring(2).Trim();
-                    string k, v;
-                    if (SplitYamlKeyValue(rest, out k, out v))
-                    {
-                        currentItem[k] = v;
-                    }
+                    trimmed = trimmed.Substring(2).Trim();
                 }
-                else if (currentItem != null)
+                if (currentItem != null)
                 {
                     string k, v;
                     if (SplitYamlKeyValue(trimmed, out k, out v))
                     {
-                        currentItem[k] = v;
+                        currentItem.Set(k, v);
                     }
                 }
             }
@@ -645,7 +656,9 @@ namespace KeyVoke.Services
             if (colon <= 0) return false;
 
             key = line.Substring(0, colon).Trim();
-            string rawVal = line.Substring(colon + 1).Trim();
+            int start = colon + 1;
+            while (start < line.Length && char.IsWhiteSpace(line[start])) start++;
+            string rawVal = line.Substring(start);
             val = UnquoteYamlScalar(rawVal);
             return true;
         }
@@ -690,12 +703,6 @@ namespace KeyVoke.Services
                 raw = raw.Substring(0, hashIdx).Trim();
             }
             return raw;
-        }
-
-        private static string GetDictValue(Dictionary<string, string> dict, string key)
-        {
-            string val;
-            return dict.TryGetValue(key, out val) ? val : string.Empty;
         }
 
         private static bool IsSafeLocalFilePath(string path)

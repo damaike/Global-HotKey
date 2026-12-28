@@ -15,7 +15,7 @@ namespace KeyVoke
 
         private Mutex _instanceMutex;
         private EventWaitHandle _wakeupEvent;
-        private Thread _wakeupThread;
+        private RegisteredWaitHandle _wakeupWait;
 
         private AppConfig _config;
         private HotkeyManager _hotkeyManager;
@@ -56,18 +56,10 @@ namespace KeyVoke
 
             StartWakeupListener();
 
-            if (e.Args != null)
-            {
-                for (int i = 0; i < e.Args.Length; i++)
-                {
-                    if (e.Args[i] != null && e.Args[i].StartsWith("--lang=", StringComparison.OrdinalIgnoreCase))
-                    {
-                        AppBranding.SetLanguageOverride(e.Args[i].Substring(7));
-                    }
-                }
-            }
+            foreach (var arg in e.Args)
+                if (arg.StartsWith("--lang=", StringComparison.OrdinalIgnoreCase))
+                    AppBranding.SetLanguageOverride(arg.Substring(7));
 
-            ThemeService.Initialize();
             AutoStartService.SyncIfMoved();
             _config = ConfigService.Load();
 
@@ -106,26 +98,13 @@ namespace KeyVoke
             try
             {
                 _wakeupEvent = new EventWaitHandle(false, EventResetMode.AutoReset, WakeupEventName);
-                _wakeupThread = new Thread(delegate()
+                _wakeupWait = ThreadPool.RegisterWaitForSingleObject(_wakeupEvent, delegate
                 {
-                    while (!_isExiting)
+                    Dispatcher.BeginInvoke(new Action(delegate
                     {
-                        try
-                        {
-                            if (_wakeupEvent.WaitOne())
-                            {
-                                if (_isExiting) break;
-                                Dispatcher.BeginInvoke(new Action(ShowMainWindow));
-                            }
-                        }
-                        catch
-                        {
-                            break;
-                        }
-                    }
-                });
-                _wakeupThread.IsBackground = true;
-                _wakeupThread.Start();
+                        if (!_isExiting) ShowMainWindow();
+                    }));
+                }, null, Timeout.Infinite, false);
             }
             catch
             {
@@ -185,6 +164,7 @@ namespace KeyVoke
 
         public void SaveAndReloadHotkeys()
         {
+            if (_mainWindow != null) _mainWindow.InvalidateRows();
             string err;
             if (!ConfigService.Save(_config, out err) && _mainWindow != null && _mainWindow.IsVisible)
             {
@@ -222,25 +202,8 @@ namespace KeyVoke
 
         private void OnHotkeyTriggered(object sender, HotkeyTriggeredEventArgs e)
         {
-            if (string.IsNullOrEmpty(e.Tag)) return;
-
-            if (e.Tag.StartsWith("builtin:", StringComparison.Ordinal))
-            {
-                string actionId = e.Tag.Substring(8);
-                ExecuteBuiltInAction(actionId);
-            }
-            else if (e.Tag.StartsWith("custom:", StringComparison.Ordinal))
-            {
-                string id = e.Tag.Substring(7);
-                for (int i = 0; i < _config.CustomHotkeys.Count; i++)
-                {
-                    if (_config.CustomHotkeys[i].Id == id)
-                    {
-                        AppLauncher.LaunchOrActivate(_config.CustomHotkeys[i]);
-                        break;
-                    }
-                }
-            }
+            if (e.Entry != null) AppLauncher.LaunchOrActivate(e.Entry);
+            else ExecuteBuiltInAction(e.ActionId);
         }
 
         private void ExecuteBuiltInAction(string actionId)
@@ -320,9 +283,9 @@ namespace KeyVoke
         private void ExitApplication()
         {
             _isExiting = true;
+            if (_wakeupWait != null) _wakeupWait.Unregister(null);
             if (_wakeupEvent != null)
             {
-                try { _wakeupEvent.Set(); } catch { }
                 _wakeupEvent.Close();
                 _wakeupEvent = null;
             }

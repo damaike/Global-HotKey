@@ -19,11 +19,9 @@ namespace KeyVoke.UI
             public string Name { get { return App.Name; } }
             public string Subtitle { get { return App.Subtitle; } }
             public string KindLabel { get { return App.KindLabel; } }
-            public ImageSource Icon { get { return App.Icon; } }
-            public Visibility FallbackVisibility
-            {
-                get { return App.Icon == null ? Visibility.Visible : Visibility.Collapsed; }
-            }
+            public AppIcon Icon { get; set; }
+            public int Index { get; set; }
+            public int Score { get; set; }
             public string NameInitial
             {
                 get
@@ -35,7 +33,15 @@ namespace KeyVoke.UI
         }
 
         private static List<DiscoverableApp> _cachedApps;
-        private static bool _cachedAppsThemeDark;
+        private static int _scanVersion;
+        private IconLoader _icons;
+        private bool _closed;
+        private bool _scanning;
+        private List<AppListItemViewModel> _rows;
+        private string _category;
+        private readonly Dictionary<string, List<AppListItemViewModel>> _recent =
+            new Dictionary<string, List<AppListItemViewModel>>(StringComparer.OrdinalIgnoreCase);
+        private readonly Queue<string> _recentKeys = new Queue<string>();
 
         private readonly CustomHotkeyEntry _workingEntry;
         private readonly Func<HotkeyBinding, string> _conflictChecker;
@@ -81,6 +87,7 @@ namespace KeyVoke.UI
 
         private void OnLoaded(object sender, RoutedEventArgs e)
         {
+            ThemeService.ThemeChanged += OnThemeChanged;
             DisplayNameBox.Text = _workingEntry.Name ?? string.Empty;
 
             if (_workingEntry.Kind == TargetKinds.File)
@@ -95,25 +102,43 @@ namespace KeyVoke.UI
 
             UpdateModeVisibility();
             UpdateHotkeyDisplay();
-            LoadDiscoveredApps(false);
             ValidateForm();
 
             if (AppModeRadio.IsChecked == true)
             {
+                LoadDiscoveredApps(false);
                 SearchBox.Focus();
             }
         }
 
+        protected override void OnClosed(EventArgs e)
+        {
+            _closed = true;
+            if (_icons != null) _icons.Close();
+            ThemeService.ThemeChanged -= OnThemeChanged;
+            base.OnClosed(e);
+        }
+
+        private void OnThemeChanged(object sender, EventArgs e)
+        {
+            if (_rows != null) SetApps(_cachedApps);
+        }
+
         private void LoadDiscoveredApps(bool forceRefresh)
         {
-            if (!forceRefresh && _cachedApps != null && _cachedAppsThemeDark == ThemeService.IsDark)
+            if (_scanning || (!forceRefresh && _rows != null)) return;
+            if (!forceRefresh && _cachedApps != null)
             {
-                ApplyAppFilter();
+                SetApps(_cachedApps);
                 return;
             }
 
-            _cachedAppsThemeDark = ThemeService.IsDark;
-
+            _scanning = true;
+            int version = ++_scanVersion;
+            if (_icons != null) _icons.Close();
+            _cachedApps = null;
+            _recent.Clear();
+            _rows = null;
             AppListBox.ItemsSource = null;
             AppListStatusText.Text = AppBranding.T("正在扫描开始菜单与 Edge / Chrome PWA...", "Scanning Start Menu apps & Edge / Chrome PWAs...");
             AppListStatusText.Visibility = Visibility.Visible;
@@ -123,55 +148,97 @@ namespace KeyVoke.UI
             {
                 Dispatcher.BeginInvoke(new Action(delegate
                 {
+                    if (version != _scanVersion) return;
                     _cachedApps = apps ?? new List<DiscoverableApp>();
+                    if (_closed) return;
+                    _scanning = false;
                     RefreshAppsBtn.IsEnabled = true;
-                    ApplyAppFilter();
+                    SetApps(_cachedApps);
                 }));
             });
         }
 
-        private void ApplyAppFilter()
+        private void SetApps(List<DiscoverableApp> apps)
         {
-            if (_cachedApps == null) return;
-
-            string query = SearchBox.Text ?? string.Empty;
-            SearchPlaceholder.Visibility = string.IsNullOrEmpty(query) ? Visibility.Visible : Visibility.Collapsed;
-
-            var scored = new List<KeyValuePair<int, DiscoverableApp>>();
-            for (int i = 0; i < _cachedApps.Count; i++)
+            if (_icons != null) _icons.Close();
+            _icons = new IconLoader();
+            _category = null;
+            _rows = new List<AppListItemViewModel>(apps.Count);
+            foreach (var app in apps)
             {
-                DiscoverableApp app = _cachedApps[i];
-                if (!MatchesCategoryFilter(app)) continue;
-
-                int score = PinyinMatcher.MatchScore(app.Name, app.SearchTokens, app.Subtitle, query);
-                if (score > 0)
+                _rows.Add(new AppListItemViewModel
                 {
-                    scored.Add(new KeyValuePair<int, DiscoverableApp>(score, app));
+                    App = app,
+                    Index = _rows.Count,
+                    Icon = new AppIcon(_icons, app.IconPath, app.IconIndex, app.Target, app.AppUserModelId)
+                });
+            }
+            ApplyAppFilter();
+        }
+
+        private List<AppListItemViewModel> Search(string category, string query)
+        {
+            if (_category != category)
+            {
+                _recent.Clear();
+                _recentKeys.Clear();
+                _category = category;
+            }
+
+            if (category == "" && query.Length == 0) return _rows;
+            List<AppListItemViewModel> results;
+            if (_recent.TryGetValue(query, out results)) return results;
+
+            // Every match for an extended query also matches its prefix, including
+            // whitespace-stripped initials, subsequences and executable filenames.
+            var candidates = _rows;
+            int longest = 0;
+            foreach (var pair in _recent)
+            {
+                if (pair.Key.Length > longest && query.StartsWith(pair.Key, StringComparison.OrdinalIgnoreCase))
+                {
+                    candidates = pair.Value;
+                    longest = pair.Key.Length;
                 }
             }
 
-            if (!string.IsNullOrWhiteSpace(query))
+            var search = new PinyinMatcher.SearchQuery(query);
+            results = new List<AppListItemViewModel>();
+            foreach (var row in candidates)
             {
-                scored.Sort(delegate(KeyValuePair<int, DiscoverableApp> a, KeyValuePair<int, DiscoverableApp> b)
+                var app = row.App;
+                if (category != "" && app.Kind != category &&
+                    !(category == TargetKinds.EdgePwa && app.Kind == TargetKinds.ChromePwa)) continue;
+                row.Score = PinyinMatcher.MatchScore(app.Name, app.SearchTokens, row.Subtitle, search);
+                if (row.Score > 0) results.Add(row);
+            }
+            if (query.Length != 0)
+            {
+                // Discovery already sorted by localized name. Only the new list is
+                // sorted, so updating scores never changes the cached result order.
+                results.Sort(delegate(AppListItemViewModel a, AppListItemViewModel b)
                 {
-                    int cmp = b.Key.CompareTo(a.Key);
-                    if (cmp != 0) return cmp;
-                    return string.Compare(a.Value.Name, b.Value.Name, StringComparison.CurrentCultureIgnoreCase);
+                    int cmp = b.Score.CompareTo(a.Score);
+                    return cmp != 0 ? cmp : a.Index.CompareTo(b.Index);
                 });
             }
 
-            var vms = new List<AppListItemViewModel>(scored.Count);
-            AppListItemViewModel preselected = null;
-            for (int i = 0; i < scored.Count; i++)
-            {
-                var vm = new AppListItemViewModel { App = scored[i].Value };
-                vms.Add(vm);
-                if (preselected == null && IsCurrentTargetMatch(vm.App))
-                {
-                    preselected = vm;
-                }
-            }
+            if (_recentKeys.Count >= 8) _recent.Remove(_recentKeys.Dequeue());
+            _recentKeys.Enqueue(query);
+            _recent.Add(query, results);
+            return results;
+        }
 
+        private void ApplyAppFilter()
+        {
+            if (_rows == null) return;
+
+            string query = SearchBox.Text ?? string.Empty;
+            SearchPlaceholder.Visibility = query.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+            string category = FilterStartMenuRadio.IsChecked == true ? TargetKinds.StartMenu :
+                FilterPwaRadio.IsChecked == true ? TargetKinds.EdgePwa :
+                FilterUwpRadio.IsChecked == true ? TargetKinds.Uwp : "";
+            var vms = Search(category, query.Trim());
             AppListBox.ItemsSource = vms;
             if (vms.Count == 0)
             {
@@ -179,18 +246,19 @@ namespace KeyVoke.UI
                     ? "未扫描到应用"
                     : "没有匹配的应用，试试其他拼音首字母或关键词";
                 AppListStatusText.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                AppListStatusText.Visibility = Visibility.Collapsed;
+                return;
             }
 
-            if (preselected != null)
+            AppListStatusText.Visibility = Visibility.Collapsed;
+            if (string.IsNullOrEmpty(_workingEntry.Target)) return;
+            foreach (var vm in vms)
             {
+                if (!IsCurrentTargetMatch(vm.App)) continue;
                 _suppressSelectionNameOverwrite = true;
-                AppListBox.SelectedItem = preselected;
-                AppListBox.ScrollIntoView(preselected);
+                AppListBox.SelectedItem = vm;
+                AppListBox.ScrollIntoView(vm);
                 _suppressSelectionNameOverwrite = false;
+                break;
             }
         }
 
@@ -206,21 +274,11 @@ namespace KeyVoke.UI
                    string.Equals(app.AppUserModelId, _workingEntry.AppUserModelId, StringComparison.OrdinalIgnoreCase);
         }
 
-        private bool MatchesCategoryFilter(DiscoverableApp app)
-        {
-            if (FilterStartMenuRadio.IsChecked == true)
-                return app.Kind == TargetKinds.StartMenu;
-            if (FilterPwaRadio.IsChecked == true)
-                return app.Kind == TargetKinds.EdgePwa || app.Kind == TargetKinds.ChromePwa;
-            if (FilterUwpRadio.IsChecked == true)
-                return app.Kind == TargetKinds.Uwp;
-            return true;
-        }
-
         private void ModeRadio_Checked(object sender, RoutedEventArgs e)
         {
             if (!IsLoaded) return;
             UpdateModeVisibility();
+            if (AppModeRadio.IsChecked == true) LoadDiscoveredApps(false);
             ValidateForm();
         }
 

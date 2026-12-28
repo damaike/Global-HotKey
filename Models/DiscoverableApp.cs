@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using System.Windows.Media;
 
 namespace KeyVoke.Models
 {
@@ -14,7 +13,6 @@ namespace KeyVoke.Models
         public string ExecutablePath { get; set; }
         public string IconPath { get; set; }
         public int IconIndex { get; set; }
-        public ImageSource Icon { get; set; }
         public List<string> SearchTokens { get; set; }
 
         public string KindLabel
@@ -22,13 +20,21 @@ namespace KeyVoke.Models
             get { return TargetKinds.GetDisplayLabel(Kind); }
         }
 
+        private string _subtitlePath;
+        private string _fileName;
+
         public string Subtitle
         {
             get
             {
                 if (!string.IsNullOrEmpty(ExecutablePath))
                 {
-                    return System.IO.Path.GetFileName(ExecutablePath);
+                    if (_subtitlePath != ExecutablePath)
+                    {
+                        _fileName = System.IO.Path.GetFileName(ExecutablePath);
+                        _subtitlePath = ExecutablePath;
+                    }
+                    return _fileName;
                 }
                 if (!string.IsNullOrEmpty(Target))
                 {

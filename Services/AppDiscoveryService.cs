@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Drawing;
 using System.IO;
 using System.Reflection;
 using System.Runtime.InteropServices;
@@ -24,11 +23,11 @@ namespace KeyVoke.Services
             "release notes", "website", "manual", "license", "updater"
         };
 
-        public static void DiscoverAsync(Action<List<DiscoverableApp>> onCompleted)
+        public static void DiscoverAsync(Action<List<DiscoverableApp>> onCompleted, bool prepareSearch = true)
         {
             Thread thread = new Thread(delegate()
             {
-                List<DiscoverableApp> result = DiscoverAll();
+                List<DiscoverableApp> result = DiscoverAll(prepareSearch);
                 if (onCompleted != null)
                 {
                     onCompleted(result);
@@ -39,7 +38,7 @@ namespace KeyVoke.Services
             thread.Start();
         }
 
-        public static List<DiscoverableApp> DiscoverAll()
+        public static List<DiscoverableApp> DiscoverAll(bool prepareSearch = true)
         {
             var results = new List<DiscoverableApp>();
             var dedupeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -73,10 +72,11 @@ namespace KeyVoke.Services
             // 3. Scan shell:AppsFolder for UWP / Microsoft Store apps
             ScanAppsFolderUwp(results, dedupeKeys);
 
-            // Precompute search tokens and sort cleanly
-            for (int i = 0; i < results.Count; i++)
+            // Icons are requested by realized WPF rows. Imports need only the metadata.
+            if (prepareSearch)
             {
-                results[i].SearchTokens = PinyinMatcher.BuildSearchTokens(results[i].Name);
+                foreach (var app in results)
+                    app.SearchTokens = PinyinMatcher.BuildSearchTokens(app.Name);
             }
 
             results.Sort(delegate(DiscoverableApp a, DiscoverableApp b)
@@ -92,6 +92,7 @@ namespace KeyVoke.Services
             if (string.IsNullOrEmpty(rootDir) || !Directory.Exists(rootDir)) return;
 
             var stack = new Stack<string>();
+            var linkBuffer = new char[2048];
             stack.Push(rootDir);
 
             while (stack.Count > 0)
@@ -123,7 +124,7 @@ namespace KeyVoke.Services
                     string lnkPath = files[i];
                     try
                     {
-                        ProcessShortcut(lnkPath, results, dedupeKeys);
+                        ProcessShortcut(lnkPath, results, dedupeKeys, linkBuffer);
                     }
                     catch
                     {
@@ -132,12 +133,12 @@ namespace KeyVoke.Services
             }
         }
 
-        private static void ProcessShortcut(string lnkPath, List<DiscoverableApp> results, HashSet<string> dedupeKeys)
+        private static void ProcessShortcut(string lnkPath, List<DiscoverableApp> results, HashSet<string> dedupeKeys, char[] linkBuffer)
         {
             string name = Path.GetFileNameWithoutExtension(lnkPath);
             if (string.IsNullOrWhiteSpace(name) || ShouldIgnoreName(name)) return;
 
-            ShellLinkInfo info = ShellLinkReader.Read(lnkPath);
+            ShellLinkInfo info = ShellLinkReader.Read(lnkPath, linkBuffer);
             if (info == null) return;
 
             string targetPath = info.TargetPath ?? string.Empty;
@@ -193,8 +194,7 @@ namespace KeyVoke.Services
                 AppUserModelId = aumid,
                 ExecutablePath = targetPath,
                 IconPath = iconPath,
-                IconIndex = iconIndex,
-                Icon = ExtractIconSource(iconPath, iconIndex, lnkPath)
+                IconIndex = iconIndex
             };
             results.Add(app);
         }
@@ -285,8 +285,7 @@ namespace KeyVoke.Services
                         AppUserModelId = aumid,
                         ExecutablePath = proxyPath,
                         IconPath = icoPath,
-                        IconIndex = 0,
-                        Icon = ExtractIconSource(icoPath, 0, proxyPath)
+                        IconIndex = 0
                     };
                     results.Add(app);
                 }
@@ -328,16 +327,18 @@ namespace KeyVoke.Services
             }
 
             object shellObj = null;
+            object folder = null;
+            object items = null;
             try
             {
                 Type shellType = Type.GetTypeFromProgID("Shell.Application");
                 if (shellType == null) return;
                 shellObj = Activator.CreateInstance(shellType);
 
-                object folder = shellType.InvokeMember("NameSpace", BindingFlags.InvokeMethod, null, shellObj, new object[] { "shell:AppsFolder" });
+                folder = shellType.InvokeMember("NameSpace", BindingFlags.InvokeMethod, null, shellObj, new object[] { "shell:AppsFolder" });
                 if (folder == null) return;
 
-                object items = folder.GetType().InvokeMember("Items", BindingFlags.InvokeMethod, null, folder, null);
+                items = folder.GetType().InvokeMember("Items", BindingFlags.InvokeMethod, null, folder, null);
                 if (items == null) return;
 
                 int count = (int)items.GetType().InvokeMember("Count", BindingFlags.GetProperty, null, items, null);
@@ -349,17 +350,15 @@ namespace KeyVoke.Services
                         item = items.GetType().InvokeMember("Item", BindingFlags.InvokeMethod, null, items, new object[] { i });
                         if (item == null) continue;
 
-                        string name = item.GetType().InvokeMember("Name", BindingFlags.GetProperty, null, item, null) as string;
                         string path = item.GetType().InvokeMember("Path", BindingFlags.GetProperty, null, item, null) as string;
-
-                        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(path)) continue;
-                        if (ShouldIgnoreName(name)) continue;
+                        if (string.IsNullOrWhiteSpace(path) || path.IndexOf('\\') >= 0 || path.IndexOf(':') >= 0) continue;
 
                         bool isPwaAumid = TargetKinds.IsPwaAumid(path);
 
                         // Only add UWP/Store apps (AUMIDs contain '!') or PWA AUMIDs (e.g. _crx_ or Edge AppX PWA)
-                        if (!isPwaAumid && (path.IndexOf('!') < 0 || path.IndexOf('\\') >= 0 || path.IndexOf(':') >= 0)) continue;
-                        if (path.IndexOf('\\') >= 0 || path.IndexOf(':') >= 0) continue;
+                        if (!isPwaAumid && path.IndexOf('!') < 0) continue;
+                        string name = item.GetType().InvokeMember("Name", BindingFlags.GetProperty, null, item, null) as string;
+                        if (string.IsNullOrWhiteSpace(name) || ShouldIgnoreName(name)) continue;
 
                         // If already discovered as a Start Menu / Web Applications PWA with the same name, skip duplicate
                         DiscoverableApp existingPwa;
@@ -403,8 +402,7 @@ namespace KeyVoke.Services
                             AppUserModelId = path,
                             ExecutablePath = string.Empty,
                             IconPath = string.Empty,
-                            IconIndex = 0,
-                            Icon = ExtractShellItemIcon(shellTarget)
+                            IconIndex = 0
                         };
                         results.Add(app);
                     }
@@ -422,6 +420,8 @@ namespace KeyVoke.Services
             }
             finally
             {
+                if (items != null && Marshal.IsComObject(items)) Marshal.ReleaseComObject(items);
+                if (folder != null && Marshal.IsComObject(folder)) Marshal.ReleaseComObject(folder);
                 if (shellObj != null && Marshal.IsComObject(shellObj)) Marshal.ReleaseComObject(shellObj);
             }
         }

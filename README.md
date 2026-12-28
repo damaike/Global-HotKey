@@ -86,4 +86,8 @@
 - `--lang=zh` / `--lang=en`：强制使用中文（热键宝）或英文（KeyVoke）界面
 
 ### Microsoft Store MSIX 打包
-仓库已内置完整的 MSIX 打包配置（[msix/AppxManifest.xml](msix/AppxManifest.xml)、多语言资源与 [build-msix.ps1](build-msix.ps1)）以及隐私政策（[PRIVACY.md](PRIVACY.md)），同时配置了 GitHub Actions 自动构建工作流（[.github/workflows/build-msix.yml](.github/workflows/build-msix.yml)）。
+如需在本地打包，请安装 Windows 10 或 11 SDK，然后运行 [build-msix.ps1](build-msix.ps1)。脚本使用 [应用清单](msix/AppxManifest.xml) 和多语言资源生成未签名的 MSIX 包。另见[隐私政策](PRIVACY.md)。
+
+## 性能测试
+
+托盘启动、内存占用、应用扫描和搜索等场景的实测结果与复测步骤见[性能对比](docs/performance.md)。

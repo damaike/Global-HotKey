@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using KeyVoke.Models;
@@ -32,6 +31,11 @@ namespace KeyVoke.Services
             bool isPwa = (entry.Kind == TargetKinds.EdgePwa || entry.Kind == TargetKinds.ChromePwa);
             bool isFile = (entry.Kind == TargetKinds.File);
             bool isUwp = (entry.Kind == TargetKinds.Uwp);
+            bool checkAumid = !string.IsNullOrEmpty(expectedAumid) || !string.IsNullOrEmpty(expectedAppId);
+            bool checkExe = !isPwa && !isFile && !isUwp && !string.IsNullOrEmpty(expectedExe);
+            bool checkTitle = !isPwa && (isFile || isUwp || !string.IsNullOrEmpty(expectedAumid));
+            if (!checkAumid && !checkExe && !checkTitle) return IntPtr.Zero;
+            string expectedFileName = checkExe ? Path.GetFileName(expectedExe) : null;
 
             string fileNameWithExt = isFile && !string.IsNullOrEmpty(entry.Target) ? Path.GetFileName(entry.Target) : string.Empty;
             string fileNameNoExt = isFile && !string.IsNullOrEmpty(entry.Target) ? Path.GetFileNameWithoutExtension(entry.Target) : string.Empty;
@@ -42,10 +46,11 @@ namespace KeyVoke.Services
 
             Win32.EnumWindows(delegate(IntPtr hWnd, IntPtr lParam)
             {
-                if (!IsCandidateAppWindow(hWnd)) return true;
+                string title;
+                if (!IsCandidateAppWindow(hWnd, out title)) return true;
 
                 // 1. Check AUMID / Chromium AppId (highest accuracy; sole matching rule for PWAs)
-                if (!string.IsNullOrEmpty(expectedAumid) || !string.IsNullOrEmpty(expectedAppId))
+                if (checkAumid)
                 {
                     string winAumid = Win32.GetWindowAppUserModelId(hWnd);
                     if (!string.IsNullOrEmpty(winAumid))
@@ -66,46 +71,38 @@ namespace KeyVoke.Services
                 }
 
                 // PWAs match strictly by AUMID / Chromium AppId only
-                if (isPwa) return true;
-
-                uint pid;
-                Win32.GetWindowThreadProcessId(hWnd, out pid);
-                string procPath = Win32.GetProcessImagePath(pid);
-                string procFileName = !string.IsNullOrEmpty(procPath) ? Path.GetFileName(procPath) : string.Empty;
-                string title = Win32.GetWindowTitle(hWnd);
+                if (isPwa || exeMatch != IntPtr.Zero) return true;
 
                 // 2. Desktop application executable path match
-                if (!isFile && !isUwp && !string.IsNullOrEmpty(expectedExe) && !string.IsNullOrEmpty(procPath))
+                string procFileName = null;
+                if (checkExe)
                 {
-                    if (string.Equals(procPath, expectedExe, StringComparison.OrdinalIgnoreCase))
+                    string procPath = GetWindowProcessPath(hWnd);
+                    procFileName = Path.GetFileName(procPath);
+                    if (string.Equals(procPath, expectedExe, StringComparison.OrdinalIgnoreCase) ||
+                        (!string.IsNullOrEmpty(expectedFileName) &&
+                         string.Equals(procFileName, expectedFileName, StringComparison.OrdinalIgnoreCase)))
                     {
-                        if (exeMatch == IntPtr.Zero) exeMatch = hWnd;
-                    }
-                    else
-                    {
-                        string expectedFileName = Path.GetFileName(expectedExe);
-                        if (!string.IsNullOrEmpty(expectedFileName) &&
-                            string.Equals(procFileName, expectedFileName, StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (exeMatch == IntPtr.Zero) exeMatch = hWnd;
-                        }
+                        exeMatch = hWnd;
+                        return checkAumid;
                     }
                 }
 
                 // 3. Fallback title match for UWP apps or open files
-                if (titleMatch == IntPtr.Zero && !string.IsNullOrEmpty(title))
+                if (checkTitle && titleMatch == IntPtr.Zero)
                 {
-                    if (isUwp || (!isFile && !string.IsNullOrEmpty(entry.AppUserModelId)))
+                    if (!isFile)
                     {
                         if (!string.IsNullOrEmpty(expectedName) &&
                             (string.Equals(title, expectedName, StringComparison.OrdinalIgnoreCase) ||
-                             (string.Equals(procFileName, "ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase) &&
-                              title.IndexOf(expectedName, StringComparison.OrdinalIgnoreCase) >= 0)))
+                             (title.IndexOf(expectedName, StringComparison.OrdinalIgnoreCase) >= 0 &&
+                              string.Equals(checkExe ? procFileName : Path.GetFileName(GetWindowProcessPath(hWnd)),
+                                  "ApplicationFrameHost.exe", StringComparison.OrdinalIgnoreCase))))
                         {
                             titleMatch = hWnd;
                         }
                     }
-                    else if (isFile)
+                    else
                     {
                         if ((!string.IsNullOrEmpty(fileNameWithExt) && title.IndexOf(fileNameWithExt, StringComparison.OrdinalIgnoreCase) >= 0) ||
                             (!string.IsNullOrEmpty(fileNameNoExt) && fileNameNoExt.Length >= 2 && title.IndexOf(fileNameNoExt, StringComparison.OrdinalIgnoreCase) >= 0))
@@ -115,7 +112,7 @@ namespace KeyVoke.Services
                     }
                 }
 
-                return true;
+                return titleMatch == IntPtr.Zero || checkAumid || checkExe;
             }, IntPtr.Zero);
 
             if (aumidMatch != IntPtr.Zero) return aumidMatch;
@@ -123,16 +120,24 @@ namespace KeyVoke.Services
             return titleMatch;
         }
 
-        private static bool IsCandidateAppWindow(IntPtr hWnd)
+        private static string GetWindowProcessPath(IntPtr hWnd)
         {
+            uint pid;
+            Win32.GetWindowThreadProcessId(hWnd, out pid);
+            return Win32.GetProcessImagePath(pid);
+        }
+
+        private static bool IsCandidateAppWindow(IntPtr hWnd, out string title)
+        {
+            title = null;
             if (!Win32.IsWindowVisible(hWnd)) return false;
-            if (Win32.IsWindowCloaked(hWnd)) return false;
 
             int exStyle = Win32.GetWindowLong(hWnd, Win32.GWL_EXSTYLE);
             if ((exStyle & Win32.WS_EX_TOOLWINDOW) != 0) return false;
 
-            string title = Win32.GetWindowTitle(hWnd);
+            title = Win32.GetWindowTitle(hWnd);
             if (string.IsNullOrWhiteSpace(title)) return false;
+            if (Win32.IsWindowCloaked(hWnd)) return false;
 
             string cls = Win32.GetWindowClassName(hWnd);
             if (string.Equals(cls, "Progman", StringComparison.OrdinalIgnoreCase) ||

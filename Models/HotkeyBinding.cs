@@ -262,22 +262,20 @@ namespace KeyVoke.Models
                 }
                 else
                 {
-                    uint parsedVk = ParseVirtualKeyName(token);
+                    uint parsedVk = ParseVirtualKeyName(upper);
                     if (parsedVk == 0) return false;
                     vk = parsedVk;
                 }
             }
 
             if (mods == 0 || vk == 0) return false;
-            binding = new HotkeyBinding(mods, vk);
+            binding.Modifiers = mods;
+            binding.VirtualKey = vk;
             return true;
         }
 
-        private static uint ParseVirtualKeyName(string token)
+        private static uint ParseVirtualKeyName(string upper)
         {
-            if (string.IsNullOrEmpty(token)) return 0;
-            string upper = token.ToUpperInvariant();
-
             if (upper.Length == 1)
             {
                 char c = upper[0];
@@ -355,7 +353,7 @@ namespace KeyVoke.Models
             }
 
             Key wpfKey;
-            if (Enum.TryParse<Key>(token, true, out wpfKey) && wpfKey != Key.None)
+            if (Enum.TryParse<Key>(upper, true, out wpfKey) && wpfKey != Key.None)
             {
                 return (uint)KeyInterop.VirtualKeyFromKey(wpfKey);
             }

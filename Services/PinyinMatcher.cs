@@ -202,8 +202,24 @@ namespace KeyVoke.Services
         /// </summary>
         public static int MatchScore(string name, List<string> tokens, string subtitle, string rawQuery)
         {
-            if (string.IsNullOrEmpty(rawQuery)) return 1;
-            string query = rawQuery.Trim();
+            return MatchScore(name, tokens, subtitle, new SearchQuery(rawQuery));
+        }
+
+        internal struct SearchQuery
+        {
+            internal readonly string Text;
+            internal readonly string Initials;
+
+            internal SearchQuery(string query)
+            {
+                Text = (query ?? string.Empty).Trim();
+                Initials = Text.Length == 0 ? string.Empty : NormalizeQuery(Text);
+            }
+        }
+
+        internal static int MatchScore(string name, List<string> tokens, string subtitle, SearchQuery search)
+        {
+            string query = search.Text;
             if (query.Length == 0) return 1;
 
             string safeName = name ?? string.Empty;
@@ -221,16 +237,16 @@ namespace KeyVoke.Services
             }
 
             // Normalize alphanumeric query (strip spaces) for initial matching
-            string compactQuery = NormalizeQuery(query);
+            string compactQuery = search.Initials;
             int bestInitialScore = 0;
 
-            if (compactQuery.Length > 0 && tokens != null && tokens.Count > 0)
+            if (compactQuery.Length > 0 && tokens != null && tokens.Count >= compactQuery.Length)
             {
                 // 3. Contiguous token-initial match (supports polyphonic sets like CJ / ZJ -> 长江)
                 int contiguousIdx = FindContiguousTokenMatch(tokens, compactQuery);
                 if (contiguousIdx == 0)
                 {
-                    bestInitialScore = compactQuery.Length == tokens.Count ? 900 : 860;
+                    return compactQuery.Length == tokens.Count ? 900 : 860;
                 }
                 else if (contiguousIdx > 0)
                 {

@@ -247,7 +247,7 @@
                                     <Grid Grid.Column="0" Width="26" Height="26" HorizontalAlignment="Left" VerticalAlignment="Center">
                                         <Border Background="{DynamicResource SubtleSurfaceBrush}"
                                                 CornerRadius="6"
-                                                Visibility="{Binding FallbackVisibility}">
+                                                Visibility="{Binding Icon.FallbackVisibility}">
                                             <TextBlock Text="{Binding NameInitial}"
                                                        FontSize="12"
                                                        FontWeight="SemiBold"
@@ -255,7 +255,7 @@
                                                        HorizontalAlignment="Center"
                                                        VerticalAlignment="Center" />
                                         </Border>
-                                        <Image Source="{Binding Icon}" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality" />
+                                        <Image Source="{Binding Icon.Source}" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality" />
                                     </Grid>
 
                                     <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="6,0,10,0">

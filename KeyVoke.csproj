@@ -108,6 +108,7 @@
     <Compile Include="Services\ThemeService.cs" />
     <Compile Include="Services\AutoStartService.cs" />
     <Compile Include="Services\TrayService.cs" />
+    <Compile Include="UI\IconLoader.cs" />
     <Compile Include="UI\MainWindow.xaml.cs">
       <DependentUpon>MainWindow.xaml</DependentUpon>
     </Compile>

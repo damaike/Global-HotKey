@@ -13,6 +13,7 @@ namespace KeyVoke.UI
 
         public VolumeOsdWindow()
         {
+            Services.ThemeService.EnsureInitialized();
             InitializeComponent();
             _hideTimer = new DispatcherTimer();
             _hideTimer.Interval = TimeSpan.FromMilliseconds(1100);

@@ -20,15 +20,22 @@ namespace KeyVoke.Services
 
         public static event EventHandler ThemeChanged;
 
-        public static void Initialize()
+        // A tray-only session does not need to parse window resources or watch for theme changes.
+        public static void EnsureInitialized()
         {
+            if (_currentThemeDict != null) return;
             ApplySystemTheme();
+            Application.Current.Resources.MergedDictionaries.Add(new ResourceDictionary
+            {
+                Source = new Uri("/KeyVoke;component/UI/Styles/Controls.xaml", UriKind.Relative)
+            });
             SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
         }
 
         public static void Shutdown()
         {
-            SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+            if (_currentThemeDict != null)
+                SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
         }
 
         private static void OnUserPreferenceChanged(object sender, UserPreferenceChangedEventArgs e)
@@ -81,7 +88,7 @@ namespace KeyVoke.Services
 
             var newDict = new ResourceDictionary
             {
-                Source = new Uri(uriStr, UriKind.Relative)
+                Source = new Uri("/KeyVoke;component/" + uriStr, UriKind.Relative)
             };
 
             if (Application.Current != null)

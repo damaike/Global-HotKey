@@ -1,9 +1,8 @@
 using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Interop;
+using Forms = System.Windows.Forms;
 using KeyVoke.Models;
 using KeyVoke.Native;
 
@@ -12,9 +11,14 @@ namespace KeyVoke.Services
     public class HotkeyTriggeredEventArgs : EventArgs
     {
         public string Tag { get; private set; }
-        public HotkeyTriggeredEventArgs(string tag)
+        public string ActionId { get; private set; }
+        public CustomHotkeyEntry Entry { get; private set; }
+
+        internal HotkeyTriggeredEventArgs(string actionId, CustomHotkeyEntry entry)
         {
-            Tag = tag;
+            ActionId = actionId;
+            Entry = entry;
+            Tag = entry == null ? "builtin:" + actionId : "custom:" + entry.Id;
         }
     }
 
@@ -22,20 +26,42 @@ namespace KeyVoke.Services
     {
         private class HookBinding
         {
-            public string Tag;
+            public HotkeyTriggeredEventArgs Action;
             public uint Modifiers;
-            public uint VirtualKey;
             public bool AllowRepeat;
             public bool IsPressed;
         }
 
-        private HwndSource _hwndSource;
-        private readonly Dictionary<int, string> _idToTag = new Dictionary<int, string>();
+        // A message-only HWND receives WM_HOTKEY without initializing a WPF render target.
+        private sealed class HotkeyWindow : Forms.NativeWindow
+        {
+            private readonly HotkeyManager _manager;
+
+            public HotkeyWindow(HotkeyManager manager)
+            {
+                _manager = manager;
+                CreateHandle(new Forms.CreateParams { Caption = "KeyVoke_MessageSink", Parent = new IntPtr(-3) });
+            }
+
+            protected override void WndProc(ref Forms.Message message)
+            {
+                HotkeyTriggeredEventArgs action;
+                if (message.Msg == Win32.WM_HOTKEY && _manager._registered.TryGetValue(message.WParam.ToInt32(), out action))
+                {
+                    _manager.RaiseHotkeyTriggered(action);
+                    return;
+                }
+                base.WndProc(ref message);
+            }
+        }
+
+        private HotkeyWindow _window;
+        private readonly Dictionary<int, HotkeyTriggeredEventArgs> _registered = new Dictionary<int, HotkeyTriggeredEventArgs>();
         private readonly Dictionary<string, string> _registrationErrors = new Dictionary<string, string>();
-        private readonly List<HookBinding> _hookBindings = new List<HookBinding>();
+        private readonly Dictionary<uint, List<HookBinding>> _hookBindings = new Dictionary<uint, List<HookBinding>>();
 
         private IntPtr _keyboardHook = IntPtr.Zero;
-        private Win32.LowLevelKeyboardProc _hookCallback;
+        private readonly Win32.LowLevelKeyboardProc _hookCallback;
 
         private int _nextId = 1000;
         private bool _isPaused;
@@ -56,17 +82,7 @@ namespace KeyVoke.Services
         public HotkeyManager()
         {
             _hookCallback = LowLevelKeyboardCallback;
-
-            var parameters = new HwndSourceParameters("KeyVoke_MessageSink")
-            {
-                Width = 0,
-                Height = 0,
-                PositionX = -32000,
-                PositionY = -32000,
-                WindowStyle = 0
-            };
-            _hwndSource = new HwndSource(parameters);
-            _hwndSource.AddHook(WndProc);
+            _window = new HotkeyWindow(this);
         }
 
         public void SetPaused(bool paused)
@@ -89,7 +105,7 @@ namespace KeyVoke.Services
             UnregisterAll();
             _registrationErrors.Clear();
 
-            if (_isPaused || config == null || _hwndSource == null) return;
+            if (_isPaused || config == null || _window == null) return;
 
             if (config.BuiltInActions != null)
             {
@@ -99,9 +115,8 @@ namespace KeyVoke.Services
                     if (action == null || !action.Enabled || action.Hotkey == null || !action.Hotkey.IsValid)
                         continue;
 
-                    string tag = "builtin:" + action.ActionId;
                     bool allowRepeat = (action.ActionId == BuiltInActionIds.VolumeDown || action.ActionId == BuiltInActionIds.VolumeUp);
-                    RegisterSingle(tag, action.Hotkey, allowRepeat);
+                    RegisterSingle(new HotkeyTriggeredEventArgs(action.ActionId, null), action.Hotkey, allowRepeat);
                 }
             }
 
@@ -113,8 +128,7 @@ namespace KeyVoke.Services
                     if (entry == null || !entry.Enabled || entry.Hotkey == null || !entry.Hotkey.IsValid)
                         continue;
 
-                    string tag = "custom:" + entry.Id;
-                    RegisterSingle(tag, entry.Hotkey, false);
+                    RegisterSingle(new HotkeyTriggeredEventArgs(null, entry), entry.Hotkey, false);
                 }
             }
 
@@ -128,7 +142,7 @@ namespace KeyVoke.Services
             }
         }
 
-        private void RegisterSingle(string tag, HotkeyBinding binding, bool allowRepeat)
+        private void RegisterSingle(HotkeyTriggeredEventArgs action, HotkeyBinding binding, bool allowRepeat)
         {
             int id = _nextId++;
             uint mods = binding.Modifiers;
@@ -137,19 +151,24 @@ namespace KeyVoke.Services
                 mods |= Win32.MOD_NOREPEAT;
             }
 
-            bool ok = Win32.RegisterHotKey(_hwndSource.Handle, id, mods, binding.VirtualKey);
+            bool ok = Win32.RegisterHotKey(_window.Handle, id, mods, binding.VirtualKey);
             if (ok)
             {
-                _idToTag[id] = tag;
+                _registered[id] = action;
             }
             else
             {
                 // Fallback to lightweight low-level keyboard hook when RegisterHotKey is blocked/occupied (e.g. Win+F11)
-                _hookBindings.Add(new HookBinding
+                List<HookBinding> bindings;
+                if (!_hookBindings.TryGetValue(binding.VirtualKey, out bindings))
                 {
-                    Tag = tag,
+                    bindings = new List<HookBinding>();
+                    _hookBindings.Add(binding.VirtualKey, bindings);
+                }
+                bindings.Add(new HookBinding
+                {
+                    Action = action,
                     Modifiers = binding.Modifiers,
-                    VirtualKey = binding.VirtualKey,
                     AllowRepeat = allowRepeat,
                     IsPressed = false
                 });
@@ -161,12 +180,7 @@ namespace KeyVoke.Services
             if (_keyboardHook != IntPtr.Zero) return;
             try
             {
-                using (Process curProcess = Process.GetCurrentProcess())
-                using (ProcessModule curModule = curProcess.MainModule)
-                {
-                    IntPtr hMod = Win32.GetModuleHandle(curModule != null ? curModule.ModuleName : null);
-                    _keyboardHook = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, _hookCallback, hMod, 0);
-                }
+                _keyboardHook = Win32.SetWindowsHookEx(Win32.WH_KEYBOARD_LL, _hookCallback, Win32.GetModuleHandle(null), 0);
             }
             catch
             {
@@ -175,9 +189,10 @@ namespace KeyVoke.Services
 
             if (_keyboardHook == IntPtr.Zero)
             {
-                for (int i = 0; i < _hookBindings.Count; i++)
+                foreach (var bindings in _hookBindings.Values)
                 {
-                    _registrationErrors[_hookBindings[i].Tag] = "快捷键已被系统或其他应用占用";
+                    foreach (var binding in bindings)
+                        _registrationErrors[binding.Action.Tag] = "快捷键已被系统或其他应用占用";
                 }
             }
         }
@@ -196,27 +211,24 @@ namespace KeyVoke.Services
             if (nCode >= 0 && !_isPaused && _hookBindings.Count > 0)
             {
                 int msg = wParam.ToInt32();
-                Win32.KBDLLHOOKSTRUCT info = (Win32.KBDLLHOOKSTRUCT)Marshal.PtrToStructure(lParam, typeof(Win32.KBDLLHOOKSTRUCT));
-
-                if ((info.flags & Win32.LLKHF_INJECTED) == 0)
+                // KBDLLHOOKSTRUCT starts with three DWORDs: vkCode, scanCode, flags.
+                // Unrelated keys need neither a boxed struct nor any modifier queries.
+                List<HookBinding> bindings;
+                if (_hookBindings.TryGetValue((uint)Marshal.ReadInt32(lParam), out bindings) &&
+                    ((uint)Marshal.ReadInt32(lParam, 8) & Win32.LLKHF_INJECTED) == 0)
                 {
                     if (msg == Win32.WM_KEYUP || msg == Win32.WM_SYSKEYUP)
                     {
-                        for (int i = 0; i < _hookBindings.Count; i++)
-                        {
-                            if (_hookBindings[i].VirtualKey == info.vkCode)
-                            {
-                                _hookBindings[i].IsPressed = false;
-                            }
-                        }
+                        for (int i = 0; i < bindings.Count; i++)
+                            bindings[i].IsPressed = false;
                     }
                     else if (msg == Win32.WM_KEYDOWN || msg == Win32.WM_SYSKEYDOWN)
                     {
                         uint currentMods = GetLiveModifiers();
-                        for (int i = 0; i < _hookBindings.Count; i++)
+                        for (int i = 0; i < bindings.Count; i++)
                         {
-                            HookBinding hb = _hookBindings[i];
-                            if (hb.VirtualKey == info.vkCode && hb.Modifiers == currentMods)
+                            HookBinding hb = bindings[i];
+                            if (hb.Modifiers == currentMods)
                             {
                                 bool shouldFire = hb.AllowRepeat || !hb.IsPressed;
                                 hb.IsPressed = true;
@@ -227,17 +239,7 @@ namespace KeyVoke.Services
                                     Win32.keybd_event(0xE8, 0, Win32.KEYEVENTF_KEYUP, UIntPtr.Zero);
                                 }
 
-                                if (shouldFire)
-                                {
-                                    string capturedTag = hb.Tag;
-                                    if (Application.Current != null)
-                                    {
-                                        Application.Current.Dispatcher.BeginInvoke(new Action(delegate
-                                        {
-                                            RaiseHotkeyTriggered(capturedTag);
-                                        }));
-                                    }
-                                }
+                                if (shouldFire) QueueHookAction(bindings, hb);
 
                                 return (IntPtr)1;
                             }
@@ -247,6 +249,17 @@ namespace KeyVoke.Services
             }
 
             return Win32.CallNextHookEx(_keyboardHook, nCode, wParam, lParam);
+        }
+
+        private void QueueHookAction(List<HookBinding> bindings, HookBinding binding)
+        {
+            var app = Application.Current;
+            if (app == null) return;
+            app.Dispatcher.BeginInvoke(new Action(delegate
+            {
+                // The registration may have been removed while the callback was queued.
+                if (!_isPaused && bindings.Contains(binding)) RaiseHotkeyTriggered(binding.Action);
+            }));
         }
 
         private static uint GetLiveModifiers()
@@ -263,51 +276,36 @@ namespace KeyVoke.Services
         public void UnregisterAll()
         {
             UninstallHook();
+            foreach (var bindings in _hookBindings.Values) bindings.Clear();
             _hookBindings.Clear();
 
-            if (_hwndSource != null)
+            if (_window != null)
             {
-                foreach (int id in _idToTag.Keys)
+                foreach (int id in _registered.Keys)
                 {
-                    Win32.UnregisterHotKey(_hwndSource.Handle, id);
+                    Win32.UnregisterHotKey(_window.Handle, id);
                 }
             }
-            _idToTag.Clear();
+            _registered.Clear();
             _nextId = 1000;
         }
 
-        private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-        {
-            if (msg == Win32.WM_HOTKEY)
-            {
-                int id = wParam.ToInt32();
-                string tag;
-                if (_idToTag.TryGetValue(id, out tag))
-                {
-                    handled = true;
-                    RaiseHotkeyTriggered(tag);
-                }
-            }
-            return IntPtr.Zero;
-        }
-
-        private void RaiseHotkeyTriggered(string tag)
+        private void RaiseHotkeyTriggered(HotkeyTriggeredEventArgs action)
         {
             EventHandler<HotkeyTriggeredEventArgs> handler = HotkeyTriggered;
             if (handler != null)
             {
-                handler(this, new HotkeyTriggeredEventArgs(tag));
+                handler(this, action);
             }
         }
 
         public void Dispose()
         {
             UnregisterAll();
-            if (_hwndSource != null)
+            if (_window != null)
             {
-                _hwndSource.RemoveHook(WndProc);
-                _hwndSource.Dispose();
-                _hwndSource = null;
+                _window.DestroyHandle();
+                _window = null;
             }
         }
     }

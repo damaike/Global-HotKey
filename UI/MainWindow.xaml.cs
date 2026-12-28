@@ -22,11 +22,7 @@ namespace KeyVoke.UI
             public string KindLabel { get { return TargetKinds.GetDisplayLabel(Entry.Kind); } }
             public string HotkeyDisplay { get { return Entry.Hotkey != null ? Entry.Hotkey.DisplayText : "未设置"; } }
             public bool Enabled { get { return Entry.Enabled; } }
-            public ImageSource Icon { get; set; }
-            public Visibility FallbackVisibility
-            {
-                get { return Icon == null ? Visibility.Visible : Visibility.Collapsed; }
-            }
+            public AppIcon Icon { get; set; }
             public Thickness DividerThickness { get; set; }
             public string ErrorMessage { get; set; }
             public Visibility ErrorVisibility
@@ -79,10 +75,14 @@ namespace KeyVoke.UI
         }
 
         private readonly App _app;
-        private readonly Dictionary<string, ImageSource> _iconCache = new Dictionary<string, ImageSource>();
+        private IconLoader _icons = new IconLoader();
+        private Dictionary<CustomHotkeyEntry, AppIcon> _iconCache = new Dictionary<CustomHotkeyEntry, AppIcon>();
+        private bool _rowsDirty = true;
+        private bool _hadRegistrationErrors;
 
         public MainWindow(App app)
         {
+            ThemeService.EnsureInitialized();
             InitializeComponent();
             _app = app;
 
@@ -92,22 +92,22 @@ namespace KeyVoke.UI
             ApplyLocalization();
 
             SourceInitialized += delegate { ThemeService.ApplyWindowChromeAttributes(this); };
-            Loaded += delegate { RefreshView(); };
             ThemeService.ThemeChanged += OnThemeChanged;
         }
 
         private void OnThemeChanged(object sender, EventArgs e)
         {
-            Dispatcher.BeginInvoke(new Action(delegate
-            {
-                _iconCache.Clear();
-                RefreshView();
-            }));
+            _icons.Close();
+            _icons = new IconLoader();
+            _iconCache.Clear();
+            InvalidateRows();
+            if (IsVisible) RefreshView();
         }
 
         protected override void OnClosed(EventArgs e)
         {
             ThemeService.ThemeChanged -= OnThemeChanged;
+            _icons.Close();
             base.OnClosed(e);
         }
 
@@ -138,31 +138,49 @@ namespace KeyVoke.UI
             }
         }
 
+        public void InvalidateRows()
+        {
+            _rowsDirty = true;
+        }
+
         public void RefreshView()
         {
             AppConfig cfg = _app.Config;
             if (cfg == null) return;
 
             UpdatePauseBadge();
+            AutoStartToggle.IsChecked = AutoStartService.IsEnabled();
+            StartMinimizedToggle.IsChecked = cfg.StartMinimizedToTray;
+            VolumeOsdToggle.IsChecked = cfg.ShowVolumeOsd;
+
+            // A resume can change registration errors even with an unchanged configuration.
+            bool hasErrors = _app.Hotkeys.RegistrationErrors.Count != 0;
+            if (!_rowsDirty && !_hadRegistrationErrors && !hasErrors) return;
 
             // Custom hotkeys
             List<CustomHotkeyEntry> sortedCustom = GetSortedCustomEntries(cfg);
-            var customRows = new List<CustomRowViewModel>();
+            var customRows = new List<CustomRowViewModel>(sortedCustom.Count);
+            var currentIcons = new Dictionary<CustomHotkeyEntry, AppIcon>(sortedCustom.Count);
             for (int i = 0; i < sortedCustom.Count; i++)
             {
                 CustomHotkeyEntry entry = sortedCustom[i];
                 string err;
                 _app.Hotkeys.RegistrationErrors.TryGetValue("custom:" + entry.Id, out err);
 
+                AppIcon icon;
+                if (!_iconCache.TryGetValue(entry, out icon))
+                    icon = new AppIcon(_icons, entry.IconPath, entry.IconIndex, entry.Target, entry.AppUserModelId);
+                currentIcons[entry] = icon;
                 customRows.Add(new CustomRowViewModel
                 {
                     Entry = entry,
-                    Icon = GetCachedIcon(entry),
+                    Icon = icon,
                     DividerThickness = i == 0 ? new Thickness(0) : new Thickness(0, 1, 0, 0),
                     ErrorMessage = err
                 });
             }
 
+            _iconCache = currentIcons;
             CustomHotkeysList.ItemsSource = customRows;
             CustomCountText.Text = AppBranding.IsSimplifiedChinese ? (customRows.Count + " 项") : (customRows.Count + (customRows.Count == 1 ? " item" : " items"));
             CustomSortBar.Visibility = customRows.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
@@ -203,10 +221,8 @@ namespace KeyVoke.UI
             }
             BuiltInHotkeysList.ItemsSource = builtInRows;
 
-            // Footer toggles
-            AutoStartToggle.IsChecked = AutoStartService.IsEnabled();
-            StartMinimizedToggle.IsChecked = cfg.StartMinimizedToTray;
-            VolumeOsdToggle.IsChecked = cfg.ShowVolumeOsd;
+            _hadRegistrationErrors = hasErrors;
+            _rowsDirty = false;
         }
 
         private void UpdatePauseBadge()
@@ -234,23 +250,6 @@ namespace KeyVoke.UI
             }
         }
 
-        private ImageSource GetCachedIcon(CustomHotkeyEntry entry)
-        {
-            string key = (entry.IconPath ?? string.Empty) + "|" + entry.IconIndex + "|" + (entry.Target ?? string.Empty) + "|" + (entry.AppUserModelId ?? string.Empty);
-            ImageSource cached;
-            if (_iconCache.TryGetValue(key, out cached))
-            {
-                return cached;
-            }
-            ImageSource icon = AppDiscoveryService.ExtractIconSource(entry.IconPath, entry.IconIndex, entry.Target);
-            if (icon == null && !string.IsNullOrEmpty(entry.AppUserModelId))
-            {
-                icon = AppDiscoveryService.ExtractShellItemIcon("shell:AppsFolder\\" + entry.AppUserModelId);
-            }
-            _iconCache[key] = icon;
-            return icon;
-        }
-
         private static string GetBuiltInGlyph(string actionId)
         {
             if (actionId == BuiltInActionIds.WindowThreeQuarters) return "\uE73F";
@@ -263,7 +262,6 @@ namespace KeyVoke.UI
         private void PauseToggleBtn_Click(object sender, RoutedEventArgs e)
         {
             _app.TogglePause();
-            RefreshView();
         }
 
         private static List<CustomHotkeyEntry> GetSortedCustomEntries(AppConfig cfg)
@@ -385,6 +383,7 @@ namespace KeyVoke.UI
             }
 
             ConfigService.Save(cfg);
+            InvalidateRows();
             RefreshView();
         }
 
@@ -408,7 +407,6 @@ namespace KeyVoke.UI
             finally
             {
                 _app.Hotkeys.SetPaused(wasPaused);
-                if (!wasPaused) _app.Hotkeys.ApplyConfig(_app.Config);
                 RefreshView();
             }
         }
@@ -441,7 +439,6 @@ namespace KeyVoke.UI
             finally
             {
                 _app.Hotkeys.SetPaused(wasPaused);
-                if (!wasPaused) _app.Hotkeys.ApplyConfig(_app.Config);
                 RefreshView();
             }
         }
@@ -504,7 +501,6 @@ namespace KeyVoke.UI
             finally
             {
                 _app.Hotkeys.SetPaused(wasPaused);
-                if (!wasPaused) _app.Hotkeys.ApplyConfig(_app.Config);
                 RefreshView();
             }
         }
@@ -593,7 +589,7 @@ namespace KeyVoke.UI
                         ImportYamlBtn.Content = "导入 YAML";
                     }
                 }));
-            });
+            }, prepareSearch: false);
         }
 
         private void ExportYamlBtn_Click(object sender, RoutedEventArgs e)

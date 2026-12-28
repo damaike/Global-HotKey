@@ -238,7 +238,7 @@
                                         <Grid Grid.Column="0" Width="28" Height="28" HorizontalAlignment="Left" VerticalAlignment="Center">
                                             <Border Background="{DynamicResource SubtleSurfaceBrush}"
                                                     CornerRadius="7"
-                                                    Visibility="{Binding FallbackVisibility}">
+                                                    Visibility="{Binding Icon.FallbackVisibility}">
                                                 <TextBlock Text="{Binding NameInitial}"
                                                            FontSize="12.5"
                                                            FontWeight="SemiBold"
@@ -246,7 +246,7 @@
                                                            HorizontalAlignment="Center"
                                                            VerticalAlignment="Center" />
                                             </Border>
-                                            <Image Source="{Binding Icon}" Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality" />
+                                            <Image Source="{Binding Icon.Source}" Width="26" Height="26" RenderOptions.BitmapScalingMode="HighQuality" />
                                         </Grid>
 
                                         <!-- Title + Kind Badge + Error -->

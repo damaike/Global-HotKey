@@ -27,7 +27,7 @@ function Find-SdkTool([string]$exeName) {
 $makeappx = Find-SdkTool 'makeappx.exe'
 $makepri = Find-SdkTool 'makepri.exe'
 if (-not $makeappx -or -not $makepri) {
-    Write-Error "makeappx.exe / makepri.exe not found. Install Windows 10/11 SDK or build via GitHub Actions (.github/workflows/build-msix.yml)."
+    Write-Error "makeappx.exe / makepri.exe not found. Install the Windows 10 or 11 SDK to build MSIX locally."
     exit 1
 }
 
