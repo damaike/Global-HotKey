@@ -67,7 +67,7 @@
 ## 下载与编译
 
 ### 直接下载
-请前往 [GitHub Releases](https://github.com/damaike/Global-HotKey/releases/latest) 下载最新版本的单文件程序 `KeyVoke.exe`，下载后直接运行即可。
+请前往 [GitHub Releases](https://github.com/damaike/KeyVoke/releases/latest) 下载最新版本的单文件程序 `KeyVoke.exe`，下载后直接运行即可。
 
 如需一键导入预设快捷键，可同时下载 Release 附件中的 `keyvoke-config.yaml`（或使用仓库中的 [配置/keyvoke-config.yaml](配置/keyvoke-config.yaml)），在主界面底部点击 **「导入 YAML」** 选择该文件。
 

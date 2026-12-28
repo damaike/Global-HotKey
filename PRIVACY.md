@@ -12,7 +12,7 @@
 4. **本地权限说明**：
    - 全局快捷键与窗口/音量控制仅用于响应您明确设置的快捷键操作，不会记录或向外发送任何键盘输入内容。
    - 应用扫描仅在本地读取本机已安装的开始菜单快捷方式、应用列表与图标，用于供您选择绑定的启动目标。
-5. **联系方式**：如有隐私相关疑问，请通过 GitHub 仓库提交 Issue：https://github.com/damaike/Global-HotKey/issues
+5. **联系方式**：如有隐私相关疑问，请通过 GitHub 仓库提交 Issue：https://github.com/damaike/KeyVoke/issues
 
 ---
 
@@ -26,4 +26,4 @@
 4. **Local Permissions**:
    - Global hotkeys and window/volume controls are used strictly to trigger the shortcuts you explicitly configure; no keystroke data is ever logged or transmitted.
    - Local app discovery reads installed Start Menu shortcuts, app entries, and icons on your device solely so you can pick launch targets.
-5. **Contact**: If you have any privacy questions, please open an issue at https://github.com/damaike/Global-HotKey/issues.
+5. **Contact**: If you have any privacy questions, please open an issue at https://github.com/damaike/KeyVoke/issues.
