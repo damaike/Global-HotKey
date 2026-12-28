@@ -1,6 +1,6 @@
 # 热键宝 (KeyVoke)
 
-一个轻量、优雅、零外部依赖的 Windows 全局快捷键与效率工具（单文件 `.exe`，约 140 KB），基于 `.NET Framework 4.8` + WPF + 原生 Win32 / COM API 构建。
+一个轻量、优雅、零外部依赖的 Windows 全局快捷键与效率工具（纯原生 C++20 单文件 `.exe`，约 256 KB，托盘常驻私有内存约 1.6 MiB），基于原生 Win32 / COM / WIC / Core Audio API 与自研抗锯齿 2D 画布构建。
 
 ## 界面预览
 
@@ -43,8 +43,12 @@
 ### 3. 界面、多语言、托盘与配置
 - **自动跟随系统语言**：简体中文系统显示 **热键宝** 中文界面，其他语言系统自动切换为 **KeyVoke** 英文界面（也可通过 `--lang=zh` / `--lang=en` 启动参数手动指定）。
 - **自动跟随系统深浅色主题**：实时响应 Windows 浅色/深色模式，支持 Win11 圆角与深色标题栏。
-- **系统托盘常驻**：默认启动打开主界面，可在底部开启「启动直接到托盘」与「开机自启动」（便携版使用注册表 `Run`，Microsoft Store MSIX 版自动切换为 `StartupTask`）；关闭主窗口自动隐藏到托盘，单实例防多开。
+- **系统托盘常驻**：默认启动打开主界面，可在底部开启「启动直接到托盘」与「开机自启动」（便携版使用注册表 `Run`，Microsoft Store MSIX 版自动切换为 `StartupTask`）；关闭主窗口自动隐藏到托盘并立即释放画布后备内存，单实例防多开。
 - **绿色便携配置 & YAML 导入/导出**：便携版配置保存在同目录 `config.json`（MSIX 打包版自动保存在 `%LocalAppData%\KeyVoke\config.json`）；支持一键导出精简跨机便携的 `.yaml` 配置（应用项仅导出显示名、类型、状态与快捷键，不绑定本机路径），并支持在另一台电脑一键导入 YAML、自动按名称扫描并重新关联本机应用与 PWA。
+
+### 4. 极致轻量与安全加固
+- **原生高性能低占用**：零第三方 DLL 与托管运行时依赖（仅依赖 Windows 系统核心 DLL 与内置 UCRT），托盘模式冷启动就绪约 18 ms、常驻私有内存约 1.6 MiB；内置 5-bit 压缩的 `U+4E00–U+9FFF` O(1) 拼音首字母查表与按需异步图标加载。
+- **离线隐私与安全缓解**：100% 离线运行、零网络模块、不记录任何键盘输入；启用 `ASLR`（高熵 64 位）、`DEP`、`CFG`（控制流防护）、`Intel CET` 影子栈与栈金丝雀；启动即锁定 `System32` DLL 搜索路径防劫持，对所有启动目标、YAML 导入路径与 `AppxManifest` 资源路径执行严格安全校验。
 
 ## 默认快捷键配置
 
@@ -72,13 +76,19 @@
 如需一键导入预设快捷键，可同时下载 Release 附件中的 `keyvoke-config.yaml`（或使用仓库中的 [配置/keyvoke-config.yaml](配置/keyvoke-config.yaml)），在主界面底部点击 **「导入 YAML」** 选择该文件。
 
 ### 自行编译
-无需安装 Visual Studio 或额外 SDK，Windows 10/11 自带的 .NET Framework 4.x `MSBuild.exe` 即可直接编译：
+安装 LLVM-MinGW（UCRT）：
+
+```powershell
+winget install MartinStorsjo.LLVM-MinGW.UCRT
+```
+
+然后直接运行构建脚本即可编译纯原生 C++ 单文件 `KeyVoke.exe`：
 
 ```powershell
 .\build.ps1
 ```
 
-编译产物位于 `bin\Release\KeyVoke.exe`（并同步复制一份至本地 `release\KeyVoke.exe`，不纳入 Git 版本控制），直接双击运行即可。
+编译产物位于 `bin\Release\KeyVoke.exe`（并同步复制一份至本地 `release\KeyVoke.exe`，不纳入 Git 版本控制），为 Windows x64 原生单文件程序，直接双击运行即可。
 
 ### 可选启动参数
 - `--show`：强制打开主设置界面
@@ -87,7 +97,3 @@
 
 ### Microsoft Store MSIX 打包
 如需在本地打包，请安装 Windows 10 或 11 SDK，然后运行 [build-msix.ps1](build-msix.ps1)。脚本使用 [应用清单](msix/AppxManifest.xml) 和多语言资源生成未签名的 MSIX 包。另见[隐私政策](PRIVACY.md)。
-
-## 性能测试
-
-托盘启动、内存占用、应用扫描和搜索等场景的实测结果与复测步骤见[性能对比](docs/performance.md)。

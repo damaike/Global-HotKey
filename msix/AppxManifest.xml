@@ -10,7 +10,7 @@
     Name="39922BBF.KeyVoke"
     Publisher="CN=0AEBBFC9-3E20-48D5-BEA8-8DEDC1A59A9C"
     Version="1.0.4.0"
-    ProcessorArchitecture="neutral" />
+    ProcessorArchitecture="x64" />
 
   <Properties>
     <DisplayName>ms-resource:AppDisplayName</DisplayName>
