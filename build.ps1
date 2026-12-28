@@ -1,14 +1,22 @@
 $ErrorActionPreference = 'Stop'
 
 function Find-LlvmMingwBin {
-    $cmd = Get-Command clang++.exe -ErrorAction SilentlyContinue
-    if ($cmd) { return Split-Path $cmd.Source -Parent }
+    if ($env:LLVM_MINGW_BIN -and (Test-Path (Join-Path $env:LLVM_MINGW_BIN 'x86_64-w64-mingw32-clang++.exe'))) {
+        return $env:LLVM_MINGW_BIN
+    }
+    $cmds = Get-Command clang++.exe -All -ErrorAction SilentlyContinue
+    foreach ($cmd in $cmds) {
+        $dir = Split-Path $cmd.Source -Parent
+        if (Test-Path (Join-Path $dir 'x86_64-w64-mingw32-clang++.exe')) {
+            return $dir
+        }
+    }
     $pkg = Get-ChildItem "$env:LOCALAPPDATA\Microsoft\WinGet\Packages\MartinStorsjo.LLVM-MinGW.UCRT*" -Directory -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($pkg) {
-        $clang = Get-ChildItem $pkg.FullName -Filter "clang++.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+        $clang = Get-ChildItem $pkg.FullName -Filter "x86_64-w64-mingw32-clang++.exe" -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
         if ($clang) { return $clang.DirectoryName }
     }
-    throw "LLVM-MinGW clang++.exe not found. Install via: winget install MartinStorsjo.LLVM-MinGW.UCRT"
+    throw "LLVM-MinGW UCRT clang++.exe not found. Install via: winget install MartinStorsjo.LLVM-MinGW.UCRT"
 }
 
 $binDir = Find-LlvmMingwBin

@@ -1,0 +1,93 @@
+name: Build MSIX Package
+
+on:
+  push:
+    branches:
+      - '**'
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-msix-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
+
+env:
+  LLVM_MINGW_VERSION: "20261215"
+  LLVM_MINGW_DIR: "llvm-mingw-20261215-ucrt-x86_64"
+
+jobs:
+  build-msix:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache LLVM-MinGW UCRT toolchain
+        id: cache-llvm-mingw
+        uses: actions/cache@v4
+        with:
+          path: C:\tools\${{ env.LLVM_MINGW_DIR }}
+          key: llvm-mingw-ucrt-x86_64-${{ env.LLVM_MINGW_VERSION }}
+
+      - name: Download LLVM-MinGW UCRT toolchain
+        if: steps.cache-llvm-mingw.outputs.cache-hit != 'true'
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/$env:LLVM_MINGW_VERSION/$env:LLVM_MINGW_DIR.zip"
+          $zipPath = Join-Path $env:RUNNER_TEMP "$env:LLVM_MINGW_DIR.zip"
+          New-Item -ItemType Directory -Force -Path 'C:\tools' | Out-Null
+          Invoke-WebRequest -Uri $url -OutFile $zipPath -UseBasicParsing
+          tar.exe -xf $zipPath -C 'C:\tools'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Remove-Item $zipPath -Force
+
+      - name: Configure LLVM-MinGW path
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $binDir = "C:\tools\$env:LLVM_MINGW_DIR\bin"
+          if (-not (Test-Path (Join-Path $binDir 'x86_64-w64-mingw32-clang++.exe'))) {
+            throw "LLVM-MinGW binary not found in $binDir"
+          }
+          "LLVM_MINGW_BIN=$binDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $binDir | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+
+      - name: Build KeyVoke.exe and MSIX package
+        shell: powershell
+        run: .\build-msix.ps1
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: KeyVoke-MSIX
+          path: |
+            bin/Release/KeyVoke.exe
+            release/KeyVoke_*.msix
+            msix/Assets/StoreAppIcon300x300.png
+          if-no-files-found: error
+
+      - name: Attach MSIX to published GitHub Release
+        if: github.event_name == 'release'
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $msix = Get-ChildItem -Path 'release\KeyVoke_*.msix' | Select-Object -First 1
+          if (-not $msix) {
+            throw "No MSIX package found in release\"
+          }
+          gh release upload "$env:RELEASE_TAG" $msix.FullName --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $existingAssets = gh release view "$env:RELEASE_TAG" --json assets --jq '.assets[].name'
+          if (-not ($existingAssets -contains 'KeyVoke.exe')) {
+            gh release upload "$env:RELEASE_TAG" 'bin\Release\KeyVoke.exe' --clobber
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
